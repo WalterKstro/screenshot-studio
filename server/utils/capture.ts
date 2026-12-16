@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { LaunchOptions } from 'playwright'
 import sharp from 'sharp'
 import { captureViewport, devices, type Capture, type DeviceId } from '~~/shared/composition'
 import { startGuardProxy } from './guard-proxy'
@@ -25,17 +26,21 @@ export async function topColor(png: Buffer) {
   return [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
 }
 
+/** Opciones con las que todo el tráfico de Chromium pasa por el proxy, sin excepciones. */
+export const guardedLaunch = (port: number): LaunchOptions => ({
+  // <-loopback> anula la regla interna de Chromium que se salta el proxy en localhost y 169.254.x.x
+  proxy: { server: `socks5://127.0.0.1:${port}`, bypass: '<-loopback>' },
+  args: [
+    // Tampoco salen por su cuenta ni DNS ni WebRTC. La excepción es solo para alcanzar el propio proxy
+    '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
+    '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+  ],
+})
+
 export async function captureSite(url: string, device: DeviceId): Promise<Capture> {
   const proxy = await startGuardProxy()
   try {
-    const png = await withBrowser({
-      proxy: { server: `socks5://127.0.0.1:${proxy.port}` },
-      args: [
-        // Nada sale sin pasar por el proxy: ni DNS ni WebRTC
-        '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
-        '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
-      ],
-    }, async (browser) => {
+    const png = await withBrowser(guardedLaunch(proxy.port), async (browser) => {
       const context = await browser.newContext({
         viewport: captureViewport(device),
         deviceScaleFactor: devices[device].density,
