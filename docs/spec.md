@@ -17,6 +17,8 @@ App web personal. Convierte una URL en una imagen nítida y presentable para por
 - Espera a que cargue, oculta avisos de cookies comunes. Espera configurable y botón "volver a capturar".
 - Solo sitios accesibles desde internet. Rechaza direcciones internas, también tras redirecciones.
 - Pocas capturas a la vez, para limitar memoria.
+- El sitio capturado no es de confianza: nada de lo que devuelva se inserta como HTML o CSS. El color de la franja superior se toma de los píxeles de la Captura, no de la página.
+- Chromium corre con su sandbox activo y con un usuario sin privilegios. La Composición se dibuja en un contexto aparte del que abre sitios.
 
 ## Composición
 - 1 a 3 Escenas. Misma URL por defecto, editable en cada una.
