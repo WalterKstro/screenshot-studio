@@ -1,0 +1,63 @@
+# Screenshot Studio: especificación v1
+
+Términos en `GLOSSARY.md`. Motivos de las decisiones en `docs/adr/`.
+
+## Objetivo
+App web personal. Convierte una URL en una imagen nítida y presentable para portafolio. Interfaz en español, en navegador de escritorio.
+
+## Flujo
+1. **Inicio**: campo de URL; debajo, Composiciones recientes. Subir imagen propia es una opción secundaria.
+2. **Plantillas**: se captura en desktop, tablet y mobile; las Plantillas se muestran con esas Capturas ya puestas.
+3. **Editor**: Composición al centro; panel con Marco, Fondo, Ángulo y Tamaño.
+4. **Exportar**: botón siempre visible.
+
+## Captura
+- Una pantalla visible; inicio de la página por defecto, u otra posición indicada.
+- Se toma al ancho y densidad del Dispositivo.
+- Espera a que cargue, oculta avisos de cookies comunes. Espera configurable y botón "volver a capturar".
+- Solo sitios accesibles desde internet. Rechaza direcciones internas, también tras redirecciones.
+- Pocas capturas a la vez, para limitar memoria.
+
+## Composición
+- 1 a 3 Escenas. Misma URL por defecto, editable en cada una.
+- Marco: ninguno, navegador (claro u oscuro, URL opcional) o Dispositivo.
+- Mover, escalar, girar e inclinar en 3D. Sombra y esquinas redondeadas.
+- Notch y Dynamic Island: franja superior del color del sitio y Captura debajo; en iPhone, con hora y batería.
+
+## Dispositivos
+Estilos realista y genérico. Medidas tomadas de los archivos realistas.
+
+| Dispositivo | Pantalla (px) | Ancho CSS | Densidad |
+|---|---|---|---|
+| MacBook Pro 14" | 3024 x 1964 | 1512 | 2 |
+| iMac 24" | 4480 x 2520 (aprox.) | 2240 | 2 |
+| iPad Pro 11" horizontal | 2420 x 1668 | 1210 | 2 |
+| iPhone 18 Pro | 1206 x 2622 | 402 | 3 |
+
+## Fondos
+Sólido, degradado, textura, imagen del usuario, transparente. Colores sugeridos desde la Captura.
+
+## Exportación
+PNG, JPG, WebP. 16:9, 4:3, 1:1 o personalizado. 1x o 2x. JPG no admite fondo transparente.
+
+## Plantillas
+Seis incluidas, editables y restaurables. Se pueden crear a partir de una Composición. Editar una Plantilla no cambia Composiciones existentes.
+
+## Guardado
+Automático. Composiciones y Plantillas tras una interfaz; archivos tras otra (ADR 0003).
+
+## Acceso
+Una contraseña, por variable de entorno. Sin cuentas.
+
+## Stack
+Nuxt 4, TypeScript, Tailwind, Bun, Playwright, SQLite, Docker. Railway primero. Sin API exclusivas de Bun, para poder volver a Node.
+
+## Orden
+1. Prototipo: nitidez con inclinación 3D y Bun + Playwright en Docker (hecho: ambos funcionan, ver ADR 0002).
+2. Flujo mínimo desplegado: contraseña, URL, Captura, un Marco, un Fondo, exportar.
+3. Editor completo.
+4. Guardado y recientes.
+5. Plantillas.
+
+## Fuera de v1
+Texto, modelos 3D, página completa, sitios con login, cuentas, otros idiomas.

@@ -1,0 +1,8 @@
+node_modules
+.nuxt
+.output
+.env
+.DS_Store
+# Datos de la app y marcos realistas (ADR 0004): nunca al repositorio
+data/
+prototype/out/

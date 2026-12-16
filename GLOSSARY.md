@@ -1,0 +1,45 @@
+# Screenshot Studio
+
+Herramienta web personal que captura sitios a partir de su URL y los convierte en imágenes presentables. Entre paréntesis, el nombre de cada término en el código.
+
+## Language
+
+**Composición** (`Composition`):
+El arte final: un Fondo con una a tres Escenas encima, en un Tamaño determinado. Es lo que se guarda, se reabre y se exporta.
+_Avoid_: Proyecto, diseño, mockup, imagen final
+
+**Captura** (`Capture`):
+La imagen de una sola pantalla visible de un sitio, tomada al ancho real del tipo de pantalla elegido. Nunca es la página completa.
+_Avoid_: Screenshot, pantallazo, foto
+
+**Imagen propia** (`Upload`):
+Una imagen que aporta el usuario y que ocupa el lugar de una Captura. Es la vía secundaria; la principal es la URL.
+_Avoid_: Archivo, importación
+
+**Escena** (`Layer`):
+Una Captura o Imagen propia junto con su único Marco, su posición, su escala y su ángulo dentro de la Composición.
+_Avoid_: Capa, elemento, objeto
+
+**Marco** (`Frame`):
+Lo que rodea a una Captura. Es exactamente uno de tres: ninguno, navegador o Dispositivo.
+_Avoid_: Mockup, borde, contenedor
+
+**Dispositivo** (`Device`):
+Un tipo de Marco que representa un monitor, una laptop, una tablet o un teléfono. Se ofrece en estilo realista, que imita un modelo concreto, o genérico.
+_Avoid_: Mockup, equipo, pantalla
+
+**Fondo** (`Background`):
+Lo que se ve detrás de las Escenas: sólido, degradado, textura, imagen del usuario o transparente.
+_Avoid_: Canvas, lienzo
+
+**Plantilla** (`Template`):
+Un punto de partida ya resuelto que define Marcos, posiciones, ángulos y Fondo, sin Capturas. Puede ser incluida o creada por el usuario a partir de una Composición, y ambas se pueden editar.
+_Avoid_: Preset, tema, layout
+
+**Tamaño** (`Size`):
+Las dimensiones finales de la Composición: 16:9, 4:3, 1:1 o personalizado.
+_Avoid_: Resolución, formato
+
+**Exportación** (`Export`):
+El archivo PNG, JPG o WebP que se genera a partir de una Composición, en 1x o 2x.
+_Avoid_: Descarga, render
