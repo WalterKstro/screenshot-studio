@@ -39,4 +39,21 @@
   .button-main {
     @apply border-ink bg-ink text-field hover:border-white hover:bg-white active:bg-dim disabled:hover:border-ink disabled:hover:bg-ink;
   }
+  .button-small { @apply min-h-9 px-3 text-sm; }
+  .number {
+    @apply rounded border border-edge bg-field px-1.5 py-0.5 text-sm text-ink tabular-nums transition-colors placeholder:text-dim hover:border-dim;
+    appearance: textfield;
+    &::-webkit-inner-spin-button { appearance: none; }
+    &[aria-invalid='true'] { border-color: var(--color-error); }
+  }
+  .swatch {
+    @apply cursor-pointer rounded border border-edge transition-transform hover:scale-110;
+    &[aria-pressed='true'] { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+  }
+  .color {
+    @apply overflow-hidden p-0;
+    &::-webkit-color-swatch-wrapper { padding: 0; }
+    &::-webkit-color-swatch { border: 0; }
+    &::-moz-color-swatch { border: 0; }
+  }
 }

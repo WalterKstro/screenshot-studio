@@ -1,12 +1,12 @@
-import { compositionSchema } from '~~/shared/composition'
+import { exportSchema } from '~~/shared/composition'
 
 export default defineEventHandler(async (event) => {
-  const { data } = await readValidatedBody(event, compositionSchema.safeParse)
+  const { data } = await readValidatedBody(event, exportSchema.safeParse)
   if (!data) throw createError({ statusCode: 400, message: 'La composición no es válida.' })
   try {
-    const png = await exportComposition(data)
-    setHeaders(event, { 'content-type': 'image/png', 'cache-control': 'no-store' })
-    return png
+    const image = await exportComposition(data.composition, data.format, data.scale)
+    setHeaders(event, { 'content-type': `image/${data.format}`, 'cache-control': 'no-store' })
+    return image
   }
   catch (error) {
     console.error('Error al exportar', error)

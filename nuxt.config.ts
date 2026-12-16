@@ -25,6 +25,7 @@ export default defineNuxtConfig({
     dataDir: './data',
     chromiumSandbox: true,
     internalOrigin: '',
+    public: { realisticFrames: true },
   },
   routeRules: {
     // La página que fotografía Chromium es estática: no necesita JavaScript

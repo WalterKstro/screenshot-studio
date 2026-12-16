@@ -10,7 +10,7 @@ docker compose build        # con Kiri, si falla por buildx: DOCKER_BUILDKIT=0 d
 docker compose up -d        # http://localhost:3000
 ```
 
-Al arrancar por primera vez descarga el marco del MacBook a la carpeta de datos (ADR 0004).
+Al arrancar por primera vez descarga los marcos realistas a la carpeta de datos. Con `NUXT_PUBLIC_REALISTIC_FRAMES=false` no se descargan y solo queda el estilo genérico; hazlo si abres la app al público (ADR 0004).
 
 ## Desarrollo
 

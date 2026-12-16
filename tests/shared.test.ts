@@ -1,23 +1,65 @@
 import { describe, expect, it } from 'vitest'
-import { backgrounds, captureViewport, compositionSchema, createComposition } from '../shared/composition'
+import { compositionSchema, defaultFrame, exportSchema, gradients, sceneWidth, solids, type Background, type Composition } from '../shared/composition'
+import { deviceIds, devices, frameGeometry, viewportOf, viewports, type Frame } from '../shared/frames'
 import { normalizeUrl } from '../shared/url'
 
-const capture = { id: '7f6f3f6e-5f5b-4a52-9d3c-0d5c1c8c1a11', topColor: '#0a0a0a' }
+const id = '7f6f3f6e-5f5b-4a52-9d3c-0d5c1c8c1a11'
+const compose = (background: Background, frame: Frame = defaultFrame('device')): Composition => ({
+  size: { width: 1600, height: 900 },
+  background,
+  scenes: [{ capture: { id, topColor: '#0a0a0a' }, address: 'x.com', frame, x: 800, y: 450, scale: 1, rotate: { x: 8, y: -20, z: 2 }, shadow: 50 }],
+})
+const ok = (c: unknown) => compositionSchema.safeParse(c).success
+const frames: Frame[] = [defaultFrame('none'), defaultFrame('browser'), ...deviceIds.map(device => ({ type: 'device', device, style: 'generic' }) as const)]
 
 describe('composición', () => {
-  it('la que crea el editor es válida para exportar con cada fondo', () => {
-    for (const { value } of backgrounds) expect(compositionSchema.safeParse(createComposition(value, capture)).success).toBe(true)
+  it('acepta cada tipo de fondo y de marco', () => {
+    const backgrounds: Background[] = [
+      { type: 'solid', color: solids[0]! }, { type: 'gradient', from: gradients[0]![0], to: gradients[0]![1], angle: 90 },
+      { type: 'texture', pattern: 'grain', color: '#ffffff' }, { type: 'image', id }, { type: 'transparent' },
+    ]
+    for (const b of backgrounds) expect(ok(compose(b))).toBe(true)
+    for (const f of frames) expect(ok(compose({ type: 'transparent' }, f))).toBe(true)
   })
   it('no se exporta sin Captura', () => {
-    expect(compositionSchema.safeParse(createComposition(backgrounds[0]!.value, null)).success).toBe(false)
+    const c = compose({ type: 'transparent' })
+    expect(ok({ ...c, scenes: [{ ...c.scenes[0], capture: null }] })).toBe(false)
+    expect(ok({ ...c, scenes: [] })).toBe(false)
   })
-  it('rechaza CSS disfrazado de color', () => {
+  it('rechaza CSS disfrazado de color y tamaños fuera de rango', () => {
     const color = '#ffffff;background:url(http://x.test)'
-    expect(compositionSchema.safeParse(createComposition({ type: 'solid', color }, capture)).success).toBe(false)
-    expect(compositionSchema.safeParse(createComposition(backgrounds[0]!.value, { ...capture, topColor: 'red' })).success).toBe(false)
+    for (const b of [{ type: 'solid', color }, { type: 'texture', pattern: 'dots', color }, { type: 'gradient', from: color, to: '#ffffff', angle: 1 }, { type: 'image', id: '../x' }]) {
+      expect(ok(compose(b as Background))).toBe(false)
+    }
+    expect(ok({ ...compose({ type: 'transparent' }), size: { width: 20_000, height: 900 } })).toBe(false)
   })
-  it('la Captura del MacBook llena la pantalla bajo el notch', () => {
-    expect(captureViewport('macbook-pro-14')).toEqual({ width: 1512, height: 945 })
+  it('JPG no admite fondo transparente', () => {
+    const allowed = (format: string, b: Background) => exportSchema.safeParse({ composition: compose(b), format, scale: 2 }).success
+    expect(allowed('jpeg', { type: 'transparent' })).toBe(false)
+    expect(allowed('webp', { type: 'transparent' })).toBe(true)
+    expect(allowed('jpeg', { type: 'solid', color: '#ffffff' })).toBe(true)
+  })
+})
+
+describe('marcos', () => {
+  it.each(deviceIds)('la Captura de %s llena la pantalla sin estirarse', (device) => {
+    const { screen, strip } = devices[device]
+    const v = viewports[device]
+    expect(v.width * v.density).toBe(screen.width)
+    expect((v.height + strip) * v.density).toBe(screen.height)
+  })
+  it('cada marco cabe en cada proporción a tamaño 1', () => {
+    for (const frame of frames) {
+      for (const size of [{ width: 1600, height: 900 }, { width: 1400, height: 1400 }, { width: 600, height: 2000 }]) {
+        const width = sceneWidth({ frame, scale: 1 }, size)
+        const g = frameGeometry(frame)
+        expect(width).toBeLessThan(size.width)
+        expect(width * g.height / g.width).toBeLessThan(size.height)
+      }
+    }
+  })
+  it('ninguno y navegador comparten la captura de escritorio', () => {
+    expect(viewportOf(defaultFrame('none'))).toBe(viewportOf(defaultFrame('browser')))
   })
 })
 

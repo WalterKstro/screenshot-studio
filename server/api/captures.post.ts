@@ -1,8 +1,13 @@
 import * as z from 'zod'
-import { deviceIds } from '~~/shared/composition'
+import { viewportIds } from '~~/shared/frames'
 import { normalizeUrl } from '~~/shared/url'
 
-const body = z.object({ url: z.string().max(2000), device: z.enum(deviceIds) })
+const body = z.object({
+  url: z.string().max(2000),
+  viewport: z.enum(viewportIds),
+  scroll: z.number().int().min(0).max(50_000).default(0),
+  wait: z.number().min(0).max(15).default(0),
+})
 
 export default defineEventHandler(async (event) => {
   const { data } = await readValidatedBody(event, body.safeParse)
@@ -10,7 +15,7 @@ export default defineEventHandler(async (event) => {
   if (!url) throw createError({ statusCode: 400, message: 'Esa dirección no es válida. Escribe algo como ejemplo.com' })
   try {
     await resolvePublic(new URL(url).hostname)
-    return await captureSite(url, data.device)
+    return await captureSite(url, data.viewport, data)
   }
   catch (error) {
     if (error instanceof BlockedHostError) throw createError({ statusCode: 400, message: 'Esa dirección es de una red privada. Solo se pueden capturar sitios públicos en internet.' })

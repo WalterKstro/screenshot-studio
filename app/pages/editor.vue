@@ -1,79 +1,99 @@
 <script setup lang="ts">
-import { backgroundCss, backgrounds } from '~~/shared/composition'
+import { formats, type Format } from '~~/shared/composition'
 
 definePageMeta({
-  // Sin una Captura en curso no hay nada que editar
-  middleware: () => { if (useStudio().status.value === 'idle') return navigateTo('/') },
+  // Sin Escenas no hay nada que editar
+  middleware: () => { if (!useStudio().scenes.value.length) return navigateTo('/') },
 })
 
-const { url, status, error, background, composition, exporting, exportError, download } = useStudio()
-const host = computed(() => url.value && new URL(url.value).host)
+const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, download } = useStudio()
+
+const formatOptions = computed(() => (Object.entries(formats) as [Format, string][])
+  .map(([value, name]) => ({ value, name, disabled: value === 'jpeg' && background.value.type === 'transparent' })))
 const announcement = computed(() => {
   if (exporting.value) return 'Generando la imagen'
-  return { idle: '', capturing: `Capturando ${host.value}`, ready: 'Captura lista', error: '' }[status.value]
+  return ready.value ? 'Captura lista' : 'Capturando'
 })
+
+const stage = useTemplateRef('stage')
+const SNAP = 10
+let drag: { x: number, y: number, left: number, top: number, unit: number } | null = null
+
+function grab(event: PointerEvent) {
+  const hit = (event.target as Element).closest<HTMLElement>('[data-scene]')
+  if (!hit || event.button !== 0) return
+  selected.value = Number(hit.dataset.scene)
+  const { width } = stage.value!.querySelector('.composition')!.getBoundingClientRect()
+  drag = { x: event.clientX, y: event.clientY, left: scene.value!.x, top: scene.value!.y, unit: size.value.width / width }
+  stage.value!.setPointerCapture(event.pointerId)
+}
+function move(event: PointerEvent) {
+  if (!drag) return
+  const snap = (value: number, center: number) => Math.round(Math.abs(value - center) < SNAP ? center : value)
+  scene.value!.x = snap(drag.left + (event.clientX - drag.x) * drag.unit, size.value.width / 2)
+  scene.value!.y = snap(drag.top + (event.clientY - drag.y) * drag.unit, size.value.height / 2)
+}
+function nudge(event: KeyboardEvent) {
+  const step = event.shiftKey ? 20 : 2
+  const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key]
+  if (!by) return
+  event.preventDefault()
+  scene.value!.x += by[0]!
+  scene.value!.y += by[1]!
+}
 </script>
 
 <template>
   <div class="grid min-h-dvh grid-rows-[auto_1fr] lg:h-dvh">
     <header class="flex flex-wrap items-start gap-x-6 gap-y-3 border-b border-line bg-panel px-5 py-3">
       <NuxtLink to="/" class="flex min-h-11 items-center font-semibold tracking-tight underline-offset-4 hover:underline">Screenshot Studio</NuxtLink>
-      <div class="order-last w-full max-w-xl md:order-none md:w-auto md:flex-1">
-        <UrlForm :initial="url" :server-error="error" :action="status === 'error' ? 'Reintentar' : 'Volver a capturar'" />
+      <div class="order-last w-full max-w-xl xl:order-none xl:w-auto xl:flex-1">
+        <UrlForm :initial="url" :server-error="mainError" :action="mainError ? 'Reintentar' : 'Volver a capturar'" />
       </div>
-      <div class="ml-auto text-right">
-        <button type="button" class="button button-main min-w-40" :disabled="status !== 'ready' || exporting" @click="download">
-          {{ exporting ? 'Generando…' : 'Descargar PNG' }}
-        </button>
-        <p role="alert" class="max-w-64 text-error" :class="{ 'mt-2': exportError }">{{ exportError }}</p>
+      <div class="ml-auto">
+        <div class="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5">
+          <ChoiceField v-model="format" label="Formato" hide-label :options="formatOptions" />
+          <ChoiceField v-model="scale" label="Resolución" hide-label :options="[{ value: 1, name: '1x' }, { value: 2, name: '2x' }]" />
+          <button type="button" class="button button-main sm:min-w-32" :disabled="!ready || exporting" @click="download">{{ exporting ? 'Generando…' : 'Descargar' }}</button>
+        </div>
+        <p role="alert" class="text-right text-error" :class="{ 'mt-2': exportError }">{{ exportError }}</p>
       </div>
     </header>
 
-    <div class="grid min-h-0 lg:grid-cols-[1fr_18rem]">
-      <main class="min-h-0 p-5 lg:p-10">
+    <div class="grid min-h-0 lg:grid-cols-[17.5rem_1fr_17.5rem]">
+      <aside class="border-line bg-panel p-5 max-lg:order-2 max-lg:border-t lg:overflow-y-auto lg:border-r" aria-label="Escena seleccionada"><ScenePanel /></aside>
+
+      <main class="flex min-h-0 min-w-0 flex-col p-5 max-lg:order-1 lg:p-8">
         <h1 class="sr-only">Editor</h1>
         <p role="status" class="sr-only">{{ announcement }}</p>
-        <div class="stage grid h-[60vw] place-items-center lg:h-full">
-          <CompositionView :composition="composition">
-            <div class="grid size-full place-items-center text-dim" :class="{ waiting: status === 'capturing' }">
-              <p class="px-6 text-center">
-                {{ status === 'capturing' ? `Capturando ${host}…` : 'Sin captura' }}
-              </p>
-            </div>
+        <div
+          ref="stage" class="stage grid h-[60vw] place-items-center lg:h-auto lg:flex-1" tabindex="0" role="group" aria-label="Composición. Mueve la escena seleccionada con las flechas."
+          :style="{ '--u': `min(100cqw / ${size.width}, 100cqh / ${size.height})` }"
+          @pointerdown="grab" @pointermove="move" @pointerup="drag = null" @pointercancel="drag = null" @keydown="nudge"
+        >
+          <CompositionView :composition="composition" :factor="2" :selected="scenes.length > 1 ? selected : -1" class="composition" :class="{ checker: background.type === 'transparent' }">
+            <template #default="{ index }">
+              <div class="grid size-full place-items-center text-dim" :class="{ waiting: scenes[index]?.status === 'capturing' }">
+                <p class="pending px-6 text-center">{{ scenes[index]?.status === 'capturing' ? 'Capturando…' : 'Sin captura' }}</p>
+              </div>
+            </template>
           </CompositionView>
         </div>
+        <p class="mt-4 text-center text-sm text-dim tabular-nums">Arrastra para mover. Se descarga a {{ size.width * scale }} × {{ size.height * scale }} px.</p>
       </main>
 
-      <aside class="border-line bg-panel p-5 max-lg:border-t lg:overflow-y-auto lg:border-l" aria-label="Ajustes">
-        <fieldset>
-          <legend class="mb-3 font-semibold">Fondo</legend>
-          <div class="grid grid-cols-4 gap-x-2 gap-y-3">
-            <label v-for="option in backgrounds" :key="option.name" class="swatch cursor-pointer text-center text-sm text-dim has-checked:text-ink">
-              <input v-model="background" type="radio" name="background" :value="option.value" class="sr-only">
-              <span class="mb-1.5 block aspect-square rounded-md border border-line" :style="{ background: backgroundCss(option.value) }" />
-              {{ option.name }}
-            </label>
-          </div>
-        </fieldset>
-        <dl class="mt-8 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 border-t border-line pt-5">
-          <dt class="text-dim">Marco</dt>
-          <dd class="text-right">MacBook Pro 14"</dd>
-          <dt class="text-dim">Tamaño</dt>
-          <dd class="text-right tabular-nums">3200 × 1800</dd>
-        </dl>
-      </aside>
+      <aside class="border-line bg-panel p-5 max-lg:order-3 max-lg:border-t lg:overflow-y-auto lg:border-l" aria-label="Fondo y tamaño"><BackgroundPanel /></aside>
     </div>
   </div>
 </template>
 
 <style scoped>
-.stage {
-  container-type: size;
-  --u: min(100cqw / 1600, 100cqh / 900);
-}
-.swatch:has(:checked) span { outline: 2px solid var(--color-ink); outline-offset: 2px; }
-.swatch:has(:focus-visible) span { outline: 3px solid var(--color-ink); outline-offset: 3px; }
-.swatch:hover span { border-color: var(--color-dim); }
+.stage { container-type: size; }
+.stage :deep([data-scene]) { cursor: grab; touch-action: none; }
+.stage:active :deep([data-scene]) { cursor: grabbing; }
+/* La Escena se dibuja al doble y se reduce: el texto se compensa */
+.pending { font-size: 2rem; }
+.checker { background: repeating-conic-gradient(oklch(0.36 0 0) 0 25%, oklch(0.29 0 0) 0 50%) 0 0 / 24px 24px; }
 .waiting p { animation: waiting 1.6s ease-in-out infinite alternate; }
 @keyframes waiting { to { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .waiting p { animation: none; } }

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import type { LaunchOptions } from 'playwright'
+import { devices as profiles, type LaunchOptions } from 'playwright'
 import sharp from 'sharp'
-import { captureViewport, devices, type Capture, type DeviceId } from '~~/shared/composition'
+import type { Capture } from '~~/shared/composition'
+import { viewports, type ViewportId } from '~~/shared/frames'
 import { startGuardProxy } from './guard-proxy'
 
 // Contenedores de los avisos de cookies más usados
@@ -26,6 +27,36 @@ export async function topColor(png: Buffer) {
   return [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
 }
 
+/** Colores principales de una imagen: pesan más los que más se ven y los más vivos. */
+export async function palette(image: Buffer, count = 6) {
+  const data = await sharp(image).resize(64, 64, { fit: 'fill', kernel: 'nearest' }).removeAlpha().raw().toBuffer()
+  const groups = new Map<number, { n: number, rgb: [number, number, number] }>()
+  for (let i = 0; i < data.length; i += 3) {
+    const rgb: [number, number, number] = [data[i]!, data[i + 1]!, data[i + 2]!]
+    const key = (rgb[0] >> 4) << 8 | (rgb[1] >> 4) << 4 | rgb[2] >> 4
+    const group = groups.get(key)
+    if (group) group.n++
+    else groups.set(key, { n: 1, rgb })
+  }
+  const ranked = [...groups.values()]
+    .filter(g => g.n > 3)
+    .map(g => ({ ...g, score: Math.sqrt(g.n) * (0.25 + (Math.max(...g.rgb) - Math.min(...g.rgb)) / 255) }))
+    .sort((a, b) => b.score - a.score)
+  const chosen: [number, number, number][] = []
+  for (const { rgb } of ranked) {
+    if (chosen.length === count) break
+    if (chosen.every(c => Math.hypot(c[0] - rgb[0], c[1] - rgb[1], c[2] - rgb[2]) > 60)) chosen.push(rgb)
+  }
+  return chosen.map(rgb => `#${Buffer.from(rgb).toString('hex')}`)
+}
+
+/** Guarda una imagen PNG y devuelve lo que el editor necesita saber de ella. */
+export async function storeCapture(png: Buffer): Promise<Capture> {
+  const capture = { id: randomUUID(), topColor: await topColor(png), palette: await palette(png) }
+  await useFiles().write(`captures/${capture.id}.png`, png)
+  return capture
+}
+
 /** Opciones con las que todo el tráfico de Chromium pasa por el proxy, sin excepciones. */
 export const guardedLaunch = (port: number): LaunchOptions => ({
   // <-loopback> anula la regla interna de Chromium que se salta el proxy en localhost y 169.254.x.x
@@ -37,13 +68,18 @@ export const guardedLaunch = (port: number): LaunchOptions => ({
   ],
 })
 
-export async function captureSite(url: string, device: DeviceId): Promise<Capture> {
+export async function captureSite(url: string, id: ViewportId, { scroll = 0, wait = 0 } = {}): Promise<Capture> {
+  const { width, height, density, mobile } = viewports[id]
   const proxy = await startGuardProxy()
   try {
     const png = await withBrowser(guardedLaunch(proxy.port), async (browser) => {
       const context = await browser.newContext({
-        viewport: captureViewport(device),
-        deviceScaleFactor: devices[device].density,
+        viewport: { width, height },
+        deviceScaleFactor: density,
+        isMobile: mobile,
+        hasTouch: mobile,
+        // Algunos sitios eligen su versión móvil por el navegador, no por el ancho
+        userAgent: mobile ? profiles[id === 'iphone-18-pro' ? 'iPhone 15 Pro' : 'iPad Pro 11'].userAgent : undefined,
         locale: 'es',
         reducedMotion: 'reduce',
         acceptDownloads: false,
@@ -61,7 +97,12 @@ export async function captureSite(url: string, device: DeviceId): Promise<Captur
       // Cada espera tiene tope: hay sitios que nunca dejan de cargar
       await page.waitForLoadState('load', { timeout: 15_000 }).catch(() => {})
       await page.waitForLoadState('networkidle', { timeout: 4_000 }).catch(() => {})
-      await page.waitForTimeout(800)
+      await page.waitForTimeout(800 + wait * 1000)
+      if (scroll) {
+        await page.evaluate(`window.scrollTo({ top: ${Number(scroll)}, behavior: 'instant' })`)
+        // Da tiempo a lo que aparece al desplazarse
+        await page.waitForTimeout(1000)
+      }
       return page.screenshot({
         animations: 'disabled',
         caret: 'hide',
@@ -69,9 +110,7 @@ export async function captureSite(url: string, device: DeviceId): Promise<Captur
         timeout: 20_000,
       })
     })
-    const capture = { id: randomUUID(), topColor: await topColor(png) }
-    await useFiles().write(`captures/${capture.id}.png`, png)
-    return capture
+    return await storeCapture(png)
   }
   finally { proxy.close() }
 }

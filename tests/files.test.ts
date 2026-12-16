@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
-import { topColor } from '../server/utils/capture'
+import { palette, topColor } from '../server/utils/capture'
 import { DiskStorage } from '../server/utils/storage'
 
 it('guarda, lee y devuelve null si no existe', async () => {
@@ -23,4 +23,14 @@ it('elige el color dominante del borde superior', async () => {
     .composite([{ input: { create: { width: 30, height: 2, channels: 3, background: '#ffffff' } }, left: 0, top: 0 }])
     .png().toBuffer()
   expect(await topColor(png)).toBe('#123456')
+})
+
+it('sugiere los colores más vivos de la imagen, sin repetir parecidos', async () => {
+  const block = (background: string, left: number) => ({ input: { create: { width: 20, height: 100, channels: 3 as const, background } }, left, top: 0 })
+  const png = await sharp({ create: { width: 200, height: 100, channels: 3, background: '#ffffff' } })
+    .composite([block('#e02020', 0), block('#e42424', 20), block('#2050e0', 60)]).png().toBuffer()
+  const colors = await palette(png)
+  expect(colors).toHaveLength(3)
+  expect(colors).toContain('#2050e0')
+  expect(colors).toContain('#ffffff')
 })
