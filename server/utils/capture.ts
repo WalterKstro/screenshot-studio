@@ -46,7 +46,6 @@ export async function captureSite(url: string, device: DeviceId): Promise<Captur
         deviceScaleFactor: devices[device].density,
         locale: 'es',
         reducedMotion: 'reduce',
-        bypassCSP: true,
         acceptDownloads: false,
         serviceWorkers: 'block',
       })
@@ -62,9 +61,13 @@ export async function captureSite(url: string, device: DeviceId): Promise<Captur
       // Cada espera tiene tope: hay sitios que nunca dejan de cargar
       await page.waitForLoadState('load', { timeout: 15_000 }).catch(() => {})
       await page.waitForLoadState('networkidle', { timeout: 4_000 }).catch(() => {})
-      await page.addStyleTag({ content: `${COOKIE_BANNERS}{display:none!important}` }).catch(() => {})
       await page.waitForTimeout(800)
-      return page.screenshot({ animations: 'disabled', caret: 'hide', timeout: 20_000 })
+      return page.screenshot({
+        animations: 'disabled',
+        caret: 'hide',
+        style: `${COOKIE_BANNERS}{display:none!important}`,
+        timeout: 20_000,
+      })
     })
     const capture = { id: randomUUID(), topColor: await topColor(png) }
     await useFiles().write(`captures/${capture.id}.png`, png)

@@ -11,8 +11,7 @@ export default defineEventHandler(async (event) => {
     if (allowed) return
   }
 
-  const session = await useAuth(event)
-  if (session.data.ok) return
+  if (await isLoggedIn(event)) return
   if (path.startsWith('/api/')) throw createError({ statusCode: 401, message: 'Tu sesión terminó. Vuelve a entrar.' })
   return sendRedirect(event, '/login')
 })

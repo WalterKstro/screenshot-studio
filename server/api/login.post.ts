@@ -8,7 +8,6 @@ export default defineEventHandler(async (event) => {
     await new Promise(resolve => setTimeout(resolve, 700))
     throw createError({ statusCode: 401, message: 'La contraseña no es correcta.' })
   }
-  const session = await useAuth(event)
-  await session.update({ ok: true })
+  await logIn(event)
   return { ok: true }
 })

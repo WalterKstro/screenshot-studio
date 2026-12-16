@@ -15,6 +15,7 @@ export default defineEventHandler(async (event) => {
   catch (error) {
     if (error instanceof BlockedHostError) throw createError({ statusCode: 400, message: 'Esa dirección es de una red privada. Solo se pueden capturar sitios públicos en internet.' })
     if (error instanceof UnknownHostError) throw createError({ statusCode: 400, message: 'No existe ningún sitio en esa dirección. Revisa que esté bien escrita.' })
+    if (error instanceof DeadlineError) throw createError({ statusCode: 504, message: 'El sitio tardó demasiado en cargar. Inténtalo de nuevo.' })
     if (error instanceof CaptureError) throw createError({ statusCode: 502, message: error.message })
     console.error('Error al capturar', error)
     throw createError({ statusCode: 500, message: 'La captura falló por un problema del servidor. Inténtalo de nuevo.' })
