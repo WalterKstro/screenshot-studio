@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/hanken-grotesk';
+
+/* Grises sin tinte: cualquier matiz en la interfaz engañaría al elegir colores */
+@theme {
+  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-stage: oklch(0.2 0 0);
+  --color-panel: oklch(0.245 0 0);
+  --color-field: oklch(0.17 0 0);
+  --color-line: oklch(0.34 0 0);
+  --color-edge: oklch(0.56 0 0);
+  --color-ink: oklch(0.95 0 0);
+  --color-dim: oklch(0.75 0 0);
+  --color-error: oklch(0.8 0.11 25);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-stage);
+    color: var(--color-ink);
+    accent-color: var(--color-ink);
+    scrollbar-color: var(--color-edge) transparent;
+  }
+  ::selection { background: var(--color-ink); color: var(--color-field); }
+  input { caret-color: var(--color-ink); }
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+  h1, h2 { text-wrap: balance; }
+}
+
+@layer components {
+  .field {
+    @apply min-h-11 w-full min-w-0 rounded-md border border-edge bg-field px-3.5 text-base text-ink transition-colors placeholder:text-dim hover:border-dim;
+    &[aria-invalid='true'] { border-color: var(--color-error); }
+  }
+  .button {
+    @apply inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-md border border-edge px-4 text-base font-medium whitespace-nowrap transition-colors hover:border-dim hover:bg-line active:bg-field disabled:cursor-default disabled:opacity-50 disabled:hover:border-edge disabled:hover:bg-transparent;
+  }
+  .button-main {
+    @apply border-ink bg-ink text-field hover:border-white hover:bg-white active:bg-dim disabled:hover:border-ink disabled:hover:bg-ink;
+  }
+}

@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    image: screenshot-studio
+    ports: ['127.0.0.1:3000:3000']
+    env_file: .env
+    environment:
+      NUXT_DATA_DIR: /data
+    volumes: ['data:/data']
+    # Perfil de Playwright: el de Docker más los permisos con los que Chromium se aísla
+    security_opt: ['seccomp=docker-seccomp.json']
+volumes:
+  data:

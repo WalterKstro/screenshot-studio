@@ -1,0 +1,9 @@
+.git
+node_modules
+.nuxt
+.output
+.env
+data
+prototype
+docs
+tests

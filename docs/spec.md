@@ -56,7 +56,7 @@ Nuxt 4, TypeScript, Tailwind, Bun, Playwright, SQLite, Docker. Railway primero. 
 
 ## Orden
 1. Prototipo: nitidez con inclinación 3D y Bun + Playwright en Docker (hecho: ambos funcionan, ver ADR 0002).
-2. Flujo mínimo desplegado: contraseña, URL, Captura, un Marco, un Fondo, exportar.
+2. Flujo mínimo desplegado: contraseña, URL, Captura, un Marco, un Fondo, exportar (construido y probado en Docker local; falta desplegar).
 3. Editor completo.
 4. Guardado y recientes.
 5. Plantillas.
