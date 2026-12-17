@@ -58,7 +58,36 @@ export const exportSchema = z.object({
   scale: z.union([z.literal(1), z.literal(2)]),
 }).refine(e => !(e.format === 'jpeg' && e.composition.background.type === 'transparent'))
 
-export type Capture = z.infer<typeof captureSchema> & { /** Colores principales del sitio */ palette: string[] }
+const storedCapture = captureSchema.extend({
+  /** Colores principales del sitio */
+  palette: z.array(hex).max(8),
+})
+const address = z.string().max(2000)
+
+/** Lo que se guarda: la Composición y lo necesario para seguir editándola. */
+export const documentSchema = compositionSchema.extend({
+  /** Dirección principal; vacía si solo hay Imágenes propias */
+  url: address,
+  /** Última imagen de Fondo, aunque ahora se use otro tipo: permite volver a ella */
+  backgroundImage: imageId.nullable(),
+  format: z.enum(Object.keys(formats) as [Format, ...Format[]]),
+  scale: z.union([z.literal(1), z.literal(2)]),
+  scenes: z.array(sceneSchema.extend({
+    /** null si se guardó mientras se capturaba: se captura al reabrir */
+    capture: storedCapture.nullable(),
+    /** De dónde sale la imagen: la dirección principal, una propia o un archivo */
+    source: z.enum(['main', 'own', 'upload']),
+    ownUrl: address,
+    upload: storedCapture.nullable(),
+    scroll: z.number().int().min(0).max(50_000),
+    wait: z.number().min(0).max(15),
+  })).min(1).max(3),
+})
+
+export type Capture = z.infer<typeof storedCapture>
+export type CompositionDocument = z.infer<typeof documentSchema>
+/** Una Composición guardada, como aparece en recientes */
+export type SavedComposition = { id: string, updatedAt: number, document: CompositionDocument }
 export type Background = z.infer<typeof backgroundSchema>
 export type Composition = z.infer<typeof compositionSchema>
 export type Scene = Composition['scenes'][number]
@@ -124,4 +153,16 @@ export const defaultFrame = (type: Frame['type']): Frame => {
   if (type === 'none') return { type, radius: 14 }
   if (type === 'browser') return { type, theme: 'light', showUrl: true, radius: 12 }
   return { type, device: 'macbook-pro-14', style: 'realistic' }
+}
+
+/** Con los Marcos realistas desactivados, lo guardado con ellos pasa a genérico (ADR 0004). */
+export function allowFrames(document: CompositionDocument, realistic: boolean): CompositionDocument {
+  if (realistic) return document
+  return { ...document, scenes: document.scenes.map(s => (s.frame.type === 'device' ? { ...s, frame: { ...s.frame, style: 'generic' as const } } : s)) }
+}
+
+/** Cómo se identifica una Composición: su sitio, o el de su primera Escena con uno. */
+export function compositionName({ url, scenes }: CompositionDocument) {
+  const shown = scenes.some(s => s.source === 'main') ? url : scenes.find(s => s.source === 'own')?.ownUrl
+  return shown ? shown.replace(/^https?:\/\/(www\.)?|\/$/g, '') : 'Imagen propia'
 }

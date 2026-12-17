@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { compositionSchema, defaultFrame, exportSchema, gradients, sceneWidth, solids, type Background, type Composition } from '../shared/composition'
+import { allowFrames, compositionName, compositionSchema, defaultFrame, documentSchema, exportSchema, gradients, sceneWidth, solids, type Background, type Composition } from '../shared/composition'
 import { deviceIds, devices, frameGeometry, viewportOf, viewports, type Frame } from '../shared/frames'
 import { normalizeUrl } from '../shared/url'
+import { documentExample } from './example'
 
 const id = '7f6f3f6e-5f5b-4a52-9d3c-0d5c1c8c1a11'
 const compose = (background: Background, frame: Frame = defaultFrame('device')): Composition => ({
@@ -38,6 +39,30 @@ describe('composición', () => {
     expect(allowed('jpeg', { type: 'transparent' })).toBe(false)
     expect(allowed('webp', { type: 'transparent' })).toBe(true)
     expect(allowed('jpeg', { type: 'solid', color: '#ffffff' })).toBe(true)
+  })
+})
+
+describe('documento guardado', () => {
+  const document = documentExample()
+  const scene = document.scenes[0]!
+  it('conserva todo al validarse', () => expect(documentSchema.parse(document)).toEqual(document))
+  it('acepta una Escena a medio capturar, que aún no se puede exportar', () => {
+    const draft = { ...document, scenes: [{ ...scene, capture: null }] }
+    expect(documentSchema.safeParse(draft).success).toBe(true)
+    expect(ok(draft)).toBe(false)
+  })
+  it('rechaza colores e identificadores no válidos', () => {
+    expect(documentSchema.safeParse({ ...document, backgroundImage: '../x' }).success).toBe(false)
+    expect(documentSchema.safeParse({ ...document, scenes: [{ ...scene, capture: { ...scene.capture, palette: ['red;x'] } }] }).success).toBe(false)
+  })
+  it('sin marcos realistas, lo guardado pasa a genérico', () => {
+    expect(allowFrames(document, false).scenes[0]!.frame).toMatchObject({ device: 'macbook-pro-14', style: 'generic' })
+    expect(allowFrames(document, true)).toEqual(document)
+  })
+  it('se identifica por el sitio que muestra', () => {
+    expect(compositionName(document)).toBe('ejemplo.com')
+    expect(compositionName({ ...document, scenes: [{ ...scene, source: 'own', ownUrl: 'https://www.otro.com/a/' }] })).toBe('otro.com/a')
+    expect(compositionName({ ...document, url: '', scenes: [{ ...scene, source: 'upload' }] })).toBe('Imagen propia')
   })
 })
 

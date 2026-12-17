@@ -4,13 +4,18 @@ import { BROWSER_BAR, devices, frameGeometry, viewports } from '~~/shared/frames
 
 // Dibuja la Composición. Lo usan el editor y la Exportación, para que siempre coincidan.
 // --u es un píxel de la Composición: 1px al exportar; en el editor, lo que quepa en pantalla.
-const { composition, factor = 1, selected = -1 } = defineProps<{
+const { composition, factor = 1, selected = -1, small = false } = defineProps<{
   composition: DraftComposition
   /** Veces que cada Escena se dibuja más grande antes de reducirse: conserva la nitidez en 3D (ADR 0002) */
   factor?: number
   /** Escena que el editor resalta */
   selected?: number
+  /** Miniatura: usa imágenes ligeras y solo las carga al acercarse a la pantalla */
+  small?: boolean
 }>()
+
+const imageUrl = (id: string) => `/api/captures/${id}${small ? '?small' : ''}`
+const loading = small ? 'lazy' : undefined
 
 const u = (n: number) => `calc(var(--u) * ${Math.round(n * 1000) / 1000})`
 // La pantalla se mete unos píxeles bajo el Dispositivo: si encajan justas, el Fondo asoma por la junta
@@ -81,7 +86,7 @@ const scenes = computed(() => composition.scenes.map((scene) => {
     class="relative overflow-hidden"
     :style="{ width: u(composition.size.width), height: u(composition.size.height), ...backgroundStyle(composition.background, u) }"
   >
-    <img v-if="composition.background.type === 'image'" :src="`/api/captures/${composition.background.id}`" alt="" class="absolute inset-0 size-full object-cover">
+    <img v-if="composition.background.type === 'image'" :src="imageUrl(composition.background.id)" :loading="loading" alt="" class="absolute inset-0 size-full object-cover">
     <div v-for="(s, i) in scenes" :key="i" class="pointer-events-none absolute inset-0" :style="s.shadow">
       <div class="pointer-events-auto absolute" :data-scene="i" :style="s.box">
         <div v-if="s.scene.frame.type === 'browser'" class="absolute inset-x-0 top-0 flex items-center" :style="s.bar">
@@ -94,14 +99,14 @@ const scenes = computed(() => composition.scenes.map((scene) => {
           >{{ s.scene.address }}</span>
         </div>
         <div class="absolute overflow-hidden" :style="s.screen">
-          <img v-if="s.scene.capture" :key="s.scene.capture.id" :src="`/api/captures/${s.scene.capture.id}`" alt="" draggable="false" class="absolute max-w-none object-cover object-top" :style="s.image">
+          <img v-if="s.scene.capture" :key="s.scene.capture.id" :src="imageUrl(s.scene.capture.id)" :loading="loading" alt="" draggable="false" class="absolute max-w-none object-cover object-top" :style="s.image">
           <slot v-else :index="i" />
           <div v-if="s.strip && s.device?.status && s.scene.capture" class="absolute" :style="s.strip">
             <StatusBar :light="s.lightStatus" :phone="s.device.short === 'iPhone'" :unit="s.unit" />
           </div>
         </div>
         <template v-if="s.scene.frame.type === 'device' && s.file">
-          <img v-if="s.scene.frame.style === 'realistic'" :src="`/api/frames/${s.scene.frame.device}`" alt="" draggable="false" class="absolute max-w-none" :style="s.file">
+          <img v-if="s.scene.frame.style === 'realistic'" :src="`/api/frames/${s.scene.frame.device}`" :loading="loading" alt="" draggable="false" class="absolute max-w-none" :style="s.file">
           <GenericDevice v-else :device="s.scene.frame.device" class="absolute inset-0 size-full" />
         </template>
         <div v-if="i === selected" class="absolute inset-0 outline-dashed outline-white mix-blend-difference" :style="s.outline" />

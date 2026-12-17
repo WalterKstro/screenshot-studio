@@ -48,6 +48,11 @@ Seis incluidas, editables y restaurables. Se pueden crear a partir de una Compos
 ## Guardado
 Automático. Composiciones y Plantillas tras una interfaz; archivos tras otra (ADR 0003).
 
+- Una Composición se crea al tener su primera imagen, se guarda 1 s después de cada cambio y al salir, y tiene su propia dirección (`/editor/<id>`).
+- Capturar desde el inicio siempre crea una nueva. En recientes se identifican por sitio y fecha, y se pueden abrir, duplicar y borrar.
+- En dos pestañas gana el último cambio. Guardar una Composición borrada no la revive.
+- Una Composición se conserva hasta que el usuario la borra. Una imagen se borra cuando lleva 24 h sin que nada guardado la use.
+
 ## Acceso
 Una contraseña, por variable de entorno. Sin cuentas.
 
@@ -58,7 +63,7 @@ Nuxt 4, TypeScript, Tailwind, Bun, Playwright, SQLite, Docker. Railway primero. 
 1. Prototipo: nitidez con inclinación 3D y Bun + Playwright en Docker (hecho: ambos funcionan, ver ADR 0002).
 2. Flujo mínimo desplegado: contraseña, URL, Captura, un Marco, un Fondo, exportar (construido y probado en Docker local; falta desplegar).
 3. Editor completo (construido y probado en Docker local).
-4. Guardado y recientes.
+4. Guardado y recientes (construido y probado en Docker local).
 5. Plantillas.
 
 ## Fuera de v1

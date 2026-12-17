@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { backgroundStyle, gradients, patterns, SIZE_LIMITS, sizes, solids, type Background, type Pattern } from '~~/shared/composition'
 
-const { background, size, palette, setBackground, setSize } = useStudio()
+const { background, keptBackgrounds: kept, size, palette, setBackground, setSize } = useStudio()
 
 const types = [
   { value: 'solid', name: 'Color' },
@@ -11,8 +11,6 @@ const types = [
   { value: 'transparent', name: 'Transparente' },
 ] as const
 
-// Al cambiar de tipo y volver, se recupera lo que había
-const kept = useState<Partial<Record<Background['type'], Background>>>('kept', () => ({}))
 const choosingImage = ref(false)
 const type = computed({
   get: () => (choosingImage.value ? 'image' : background.value.type),

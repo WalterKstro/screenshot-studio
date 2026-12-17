@@ -2,8 +2,25 @@
 import { formats, type Format } from '~~/shared/composition'
 
 definePageMeta({
-  // Sin Escenas no hay nada que editar
-  middleware: () => { if (!useStudio().scenes.value.length) return navigateTo('/') },
+  // Misma página al recibir su identificador: no se vuelve a montar al guardarse por primera vez
+  key: 'editor',
+  middleware: async (to, from) => {
+    const { id, scenes } = useStudio()
+    const wanted = to.params.id as string | undefined
+    if (!wanted) {
+      // Sin Escenas no hay nada que editar
+      if (!scenes.value.length) return navigateTo('/')
+      return id.value ? navigateTo(`/editor/${id.value}`, { replace: true }) : undefined
+    }
+    if (wanted === id.value && from.name === to.name) return
+    try { await useSaving().open(wanted) }
+    catch (e) {
+      const { statusCode } = e as { statusCode?: number }
+      if (statusCode === 401) return navigateTo('/login')
+      useState('notice').value = statusCode === 404 ? 'Esa composición ya no existe.' : 'No se pudo abrir la composición. Inténtalo de nuevo.'
+      return navigateTo('/')
+    }
+  },
 })
 
 const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, download } = useStudio()
@@ -13,6 +30,37 @@ const formatOptions = computed(() => (Object.entries(formats) as [Format, string
 const announcement = computed(() => {
   if (exporting.value) return 'Generando la imagen'
   return ready.value ? 'Captura lista' : 'Capturando'
+})
+
+useHead({ title: () => (url.value ? `${new URL(url.value).hostname.replace(/^www\./, '')} · Screenshot Studio` : 'Screenshot Studio') })
+
+const { id, saving, pending, flush, schedule, saveAsNew } = useSaving()
+const route = useRoute()
+let leaving = false
+
+watch([url, size, background, scenes, format, scale], schedule, { deep: true })
+// La dirección de la página pasa a ser la de la Composición guardada
+watch(id, (saved) => { if (saved && !leaving && route.params.id !== saved) navigateTo(`/editor/${saved}`, { replace: true }) })
+
+onBeforeRouteLeave(async () => {
+  leaving = true
+  if (await flush() || confirm('Los últimos cambios no se guardaron. ¿Salir de todos modos?')) return
+  leaving = false
+  return false
+})
+onBeforeRouteUpdate(async () => { await flush() })
+
+// Al ocultar o cerrar la pestaña no se espera el segundo de margen
+const onHide = () => { if (document.visibilityState === 'hidden') flush() }
+const onUnload = (event: BeforeUnloadEvent) => { if (pending() && saving.value.message) event.preventDefault() }
+onMounted(() => {
+  schedule()
+  document.addEventListener('visibilitychange', onHide)
+  window.addEventListener('beforeunload', onUnload)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onHide)
+  window.removeEventListener('beforeunload', onUnload)
 })
 
 const stage = useTemplateRef('stage')
@@ -47,6 +95,11 @@ function nudge(event: KeyboardEvent) {
   <div class="grid min-h-dvh grid-rows-[auto_1fr] lg:h-dvh">
     <header class="flex flex-wrap items-start gap-x-6 gap-y-3 border-b border-line bg-panel px-5 py-3">
       <NuxtLink to="/" class="flex min-h-11 items-center font-semibold tracking-tight underline-offset-4 hover:underline">Screenshot Studio</NuxtLink>
+      <div role="status" class="flex min-h-11 min-w-20 flex-wrap items-center gap-x-2.5 text-sm" :class="saving.message ? 'text-error' : 'text-dim'">
+        {{ saving.message || { idle: '', saving: 'Guardando…', saved: 'Guardado' }[saving.status as 'idle' | 'saving' | 'saved'] }}
+        <button v-if="saving.status === 'error'" type="button" class="button button-small text-ink" @click="flush">Reintentar</button>
+        <button v-if="saving.status === 'deleted'" type="button" class="button button-small text-ink" @click="saveAsNew">Guardar como nueva</button>
+      </div>
       <div class="order-last w-full max-w-xl xl:order-none xl:w-auto xl:flex-1">
         <UrlForm :initial="url" :server-error="mainError" :action="mainError ? 'Reintentar' : 'Volver a capturar'" />
       </div>
@@ -93,7 +146,6 @@ function nudge(event: KeyboardEvent) {
 .stage:active :deep([data-scene]) { cursor: grabbing; }
 /* La Escena se dibuja al doble y se reduce: el texto se compensa */
 .pending { font-size: 2rem; }
-.checker { background: repeating-conic-gradient(oklch(0.36 0 0) 0 25%, oklch(0.29 0 0) 0 50%) 0 0 / 24px 24px; }
 .waiting p { animation: waiting 1.6s ease-in-out infinite alternate; }
 @keyframes waiting { to { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .waiting p { animation: none; } }

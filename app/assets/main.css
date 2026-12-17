@@ -56,4 +56,6 @@
     &::-webkit-color-swatch { border: 0; }
     &::-moz-color-swatch { border: 0; }
   }
+  /* Cuadrícula que señala un Fondo transparente */
+  .checker { background: repeating-conic-gradient(oklch(0.36 0 0) 0 25%, oklch(0.29 0 0) 0 50%) 0 0 / 24px 24px; }
 }

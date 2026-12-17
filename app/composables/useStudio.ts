@@ -1,4 +1,4 @@
-import { defaultFrame, gradients, sceneWidth, sizes, type Background, type Capture, type Composition, type DraftScene, type Format } from '~~/shared/composition'
+import { defaultFrame, gradients, sceneWidth, sizes, type Background, type Capture, type Composition, type CompositionDocument, type DraftScene, type Format } from '~~/shared/composition'
 import { viewportOf, type DeviceId, type Frame } from '~~/shared/frames'
 import { normalizeUrl } from '~~/shared/url'
 
@@ -17,7 +17,9 @@ export type StudioScene = Omit<DraftScene, 'capture'> & {
 
 const MAX_SCENES = 3
 let nextId = 1
-// Capturas ya hechas o en camino: cambiar de Marco y volver no repite el trabajo
+// Capturas ya hechas o en camino: cambiar de Marco y volver no repite el trabajo.
+// Caducan antes de que el servidor borre las que nadie usa (server/utils/cleanup.ts)
+const CACHE_FOR = 12 * 3_600_000
 const cache = new Map<string, Promise<Capture>>()
 const failed = new Set<string>()
 
@@ -26,12 +28,20 @@ const SPOTS = [{ x: 0.5, y: 0.5, scale: 1 }, { x: 0.82, y: 0.62, scale: 0.72 }, 
 // Las Escenas que acompañan a la primera usan pantallas pequeñas, que la tapan menos
 const COMPANIONS: DeviceId[] = ['iphone-18-pro', 'ipad-pro-11', 'macbook-pro-14']
 
-/** Estado de la Composición en curso. Aún no se guarda: vive mientras la página esté abierta. */
+const defaultSize = (): Composition['size'] => ({ width: sizes[0]!.width, height: sizes[0]!.height })
+const defaultBackground = (): Background => ({ type: 'gradient', from: gradients[0]![0], to: gradients[0]![1], angle: 135 })
+
+/** Estado de la Composición en curso. Lo guarda useSaving. */
 export function useStudio() {
   const { realisticFrames } = useRuntimeConfig().public
+  /** Identificador de la Composición guardada; null si todavía no se ha guardado */
+  const id = useState<string | null>('id', () => null)
+  const saving = useState<{ status: 'idle' | 'saving' | 'saved' | 'error' | 'deleted', message: string }>('saving', () => ({ status: 'idle', message: '' }))
   const url = useState('url', () => '')
-  const size = useState<Composition['size']>('size', () => ({ width: sizes[0]!.width, height: sizes[0]!.height }))
-  const background = useState<Background>('background', () => ({ type: 'gradient', from: gradients[0]![0], to: gradients[0]![1], angle: 135 }))
+  const size = useState<Composition['size']>('size', defaultSize)
+  const background = useState<Background>('background', defaultBackground)
+  /** Último Fondo de cada tipo: al cambiar de tipo y volver, se recupera */
+  const keptBackgrounds = useState<Partial<Record<Background['type'], Background>>>('kept', () => ({}))
   const scenes = useState<StudioScene[]>('scenes', () => [])
   const selected = useState('selected', () => 0)
   const format = useState<Format>('format', () => 'png')
@@ -75,6 +85,8 @@ export function useStudio() {
     if (!pending) {
       pending = $fetch<Capture>('/api/captures', { method: 'POST', body })
       cache.set(key, pending)
+      const request = pending
+      setTimeout(() => { if (cache.get(key) === request) cache.delete(key) }, CACHE_FOR)
     }
     // Si mientras tanto se pidió otra cosa, este resultado ya no sirve
     const current = () => JSON.stringify(wanted(s)) === key && cache.get(key) === pending
@@ -90,6 +102,48 @@ export function useStudio() {
       s.error = explain(e)
       s.status = 'error'
     }
+  }
+
+  /** Deja todo como al empezar. */
+  function reset() {
+    id.value = null
+    saving.value = { status: 'idle', message: '' }
+    url.value = ''
+    size.value = defaultSize()
+    background.value = defaultBackground()
+    keptBackgrounds.value = {}
+    scenes.value = []
+    selected.value = 0
+    format.value = 'png'
+    scale.value = 2
+    exportError.value = ''
+  }
+
+  function toDocument(): CompositionDocument {
+    const image = background.value.type === 'image' ? background.value : keptBackgrounds.value.image
+    return {
+      url: url.value,
+      size: size.value,
+      background: background.value,
+      backgroundImage: image?.type === 'image' ? image.id : null,
+      format: format.value,
+      scale: scale.value,
+      scenes: scenes.value.map(({ id: _id, status: _status, error: _error, ...rest }) => rest),
+    }
+  }
+
+  function restore(savedId: string, document: CompositionDocument) {
+    reset()
+    id.value = savedId
+    url.value = document.url
+    size.value = document.size
+    background.value = document.background
+    if (document.backgroundImage) keptBackgrounds.value = { image: { type: 'image', id: document.backgroundImage } }
+    format.value = document.format
+    scale.value = document.scale
+    scenes.value = document.scenes.map(s => ({ ...s, id: nextId++, status: s.capture ? 'ready' : 'capturing', error: '' }))
+    // Las que se guardaron a medio capturar
+    for (const s of scenes.value) if (!s.capture) load(s)
   }
 
   function addScene(upload?: Capture) {
@@ -133,6 +187,18 @@ export function useStudio() {
   function bringToFront() {
     scenes.value.push(...scenes.value.splice(selected.value, 1))
     selected.value = scenes.value.length - 1
+  }
+
+  /** Empieza otra Composición con esta dirección. Devuelve false si no es válida; en ese caso no cambia nada. */
+  function startNew(input: string) {
+    if (!normalizeUrl(input)) return false
+    reset()
+    return start(input)
+  }
+
+  function startWithImage(image: Capture) {
+    reset()
+    addScene(image)
   }
 
   /** Captura la dirección principal. Devuelve false si no es válida; en ese caso no empieza nada. */
@@ -214,7 +280,7 @@ export function useStudio() {
   }
 
   return {
-    realisticFrames, url, size, background, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, MAX_SCENES,
-    start, load, addScene, removeScene, bringToFront, setOwnUrl, useMainUrl, setFrame, setSize, setBackground, upload, download,
+    id, saving, realisticFrames, url, size, background, keptBackgrounds, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, MAX_SCENES,
+    reset, toDocument, restore, start, startNew, startWithImage, load, addScene, removeScene, bringToFront, setOwnUrl, useMainUrl, setFrame, setSize, setBackground, upload, download,
   }
 }

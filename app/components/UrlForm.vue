@@ -3,11 +3,12 @@ const { initial = '', serverError = '', action, main = false } = defineProps<{
   initial?: string
   serverError?: string
   action: string
+  /** En el inicio: destaca el campo y empieza una Composición nueva */
   main?: boolean
 }>()
 const emit = defineEmits<{ started: [] }>()
 
-const { start } = useStudio()
+const { start, startNew } = useStudio()
 const value = ref(initial)
 const invalid = ref(false)
 const input = useTemplateRef('input')
@@ -16,7 +17,7 @@ watch(() => initial, (v) => { value.value = v })
 const message = computed(() => invalid.value ? 'Esa dirección no es válida. Escribe algo como ejemplo.com' : serverError)
 
 function submit() {
-  invalid.value = !start(value.value)
+  invalid.value = !(main ? startNew : start)(value.value)
   if (invalid.value) input.value?.focus()
   else emit('started')
 }
