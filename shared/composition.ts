@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { deviceIds, frameGeometry, type Frame } from './frames'
+import { displayUrl } from './url'
 
 const hex = z.string().regex(/^#[0-9a-f]{6}$/)
 const imageId = z.uuid()
@@ -26,7 +27,7 @@ const frameSchema = z.discriminatedUnion('type', [
 ])
 
 const coordinate = z.number().min(-5000).max(5000)
-const sceneSchema = z.object({
+export const sceneSchema = z.object({
   capture: captureSchema,
   /** Texto de la barra del navegador */
   address: z.string().max(300),
@@ -156,13 +157,13 @@ export const defaultFrame = (type: Frame['type']): Frame => {
 }
 
 /** Con los Marcos realistas desactivados, lo guardado con ellos pasa a genérico (ADR 0004). */
-export function allowFrames(document: CompositionDocument, realistic: boolean): CompositionDocument {
-  if (realistic) return document
-  return { ...document, scenes: document.scenes.map(s => (s.frame.type === 'device' ? { ...s, frame: { ...s.frame, style: 'generic' as const } } : s)) }
+export function allowFrames<T extends { scenes: { frame: Frame }[] }>(saved: T, realistic: boolean): T {
+  if (realistic) return saved
+  return { ...saved, scenes: saved.scenes.map(s => (s.frame.type === 'device' ? { ...s, frame: { ...s.frame, style: 'generic' as const } } : s)) }
 }
 
 /** Cómo se identifica una Composición: su sitio, o el de su primera Escena con uno. */
 export function compositionName({ url, scenes }: CompositionDocument) {
   const shown = scenes.some(s => s.source === 'main') ? url : scenes.find(s => s.source === 'own')?.ownUrl
-  return shown ? shown.replace(/^https?:\/\/(www\.)?|\/$/g, '') : 'Imagen propia'
+  return shown ? displayUrl(shown) : 'Imagen propia'
 }

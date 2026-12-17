@@ -3,9 +3,10 @@ import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { documentSchema, type CompositionDocument, type SavedComposition } from '~~/shared/composition'
+import { templateSchema, type StoredTemplate, type Template } from '~~/shared/templates'
 
-/** Único acceso a las Composiciones guardadas (ADR 0003). Para usar otra base de datos, basta otra implementación. */
-export interface CompositionStore {
+/** Único acceso a las Composiciones y Plantillas guardadas (ADR 0003). Para usar otra base de datos, basta otra implementación. */
+export interface DataStore {
   /** Primero la que cambió más recientemente */
   list(): SavedComposition[]
   get(id: string): CompositionDocument | null
@@ -13,21 +14,28 @@ export interface CompositionStore {
   /** false si no existe: guardar una Composición borrada no la revive */
   update(id: string, document: CompositionDocument): boolean
   remove(id: string): boolean
-  /** Identificadores de todas las imágenes que usa alguna Composición */
+  /** Plantillas del usuario y cambios a las incluidas, en el orden en que se crearon */
+  listTemplates(): StoredTemplate[]
+  /** Crea la Plantilla o, si ya existe, la cambia */
+  putTemplate(template: StoredTemplate): void
+  removeTemplate(id: string): void
+  /** Identificadores de todas las imágenes que usa alguna Composición o Plantilla */
   usedImages(): Set<string>
 }
 
 type Row = { id: string, document: string, updated_at: number }
+type TemplateRow = { id: string, name: string, document: string }
 const UUID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g
 
-/** Cada Composición es un documento JSON completo, no un conjunto de tablas. */
-export class SqliteStore implements CompositionStore {
+/** Cada Composición y cada Plantilla es un documento JSON completo, no un conjunto de tablas. */
+export class SqliteStore implements DataStore {
   private db: DatabaseSync
 
   constructor(path: string) {
     mkdirSync(dirname(path), { recursive: true })
     this.db = new DatabaseSync(path)
     this.db.exec('CREATE TABLE IF NOT EXISTS compositions (id TEXT PRIMARY KEY, document TEXT NOT NULL, updated_at INTEGER NOT NULL) STRICT')
+    this.db.exec('CREATE TABLE IF NOT EXISTS templates (id TEXT PRIMARY KEY, name TEXT NOT NULL, document TEXT NOT NULL) STRICT')
   }
 
   private parse({ id, document }: Row) {
@@ -63,12 +71,30 @@ export class SqliteStore implements CompositionStore {
     return Number(this.db.prepare('DELETE FROM compositions WHERE id = ?').run(id).changes) > 0
   }
 
+  listTemplates() {
+    const rows = this.db.prepare('SELECT * FROM templates ORDER BY rowid').all() as TemplateRow[]
+    return rows.flatMap(({ id, name, document }) => {
+      const { data, error } = templateSchema.safeParse(JSON.parse(document))
+      if (error) console.error(`La Plantilla ${id} no se puede leer`, error.message)
+      return data ? [{ id, name, template: data }] : []
+    })
+  }
+
+  putTemplate({ id, name, template }: { id: string, name: string, template: Template }) {
+    this.db.prepare('INSERT INTO templates (id, name, document) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, document = excluded.document')
+      .run(id, name, JSON.stringify(template))
+  }
+
+  removeTemplate(id: string) {
+    this.db.prepare('DELETE FROM templates WHERE id = ?').run(id)
+  }
+
   usedImages() {
     // Se busca en el texto, sin validar: ante la duda, una imagen cuenta como usada
-    const rows = this.db.prepare('SELECT * FROM compositions').all() as Row[]
+    const rows = this.db.prepare('SELECT document FROM compositions UNION ALL SELECT document FROM templates').all() as { document: string }[]
     return new Set(rows.flatMap(row => row.document.match(UUID) ?? []))
   }
 }
 
-let store: CompositionStore | undefined
+let store: DataStore | undefined
 export const useStore = () => store ??= new SqliteStore(join(useRuntimeConfig().dataDir, 'studio.db'))

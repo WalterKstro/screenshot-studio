@@ -1,4 +1,4 @@
-// Al arrancar y cada hora, borra las imágenes que ya no usa ninguna Composición
+// Al arrancar y cada hora, borra las imágenes que ya no usa ninguna Composición ni Plantilla
 export default defineNitroPlugin((nitro) => {
   if (import.meta.prerender) return
   const run = async () => {

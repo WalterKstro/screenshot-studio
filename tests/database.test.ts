@@ -2,8 +2,9 @@ import { mkdtemp } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SqliteStore } from '../server/utils/database'
+import { allTemplates, includedTemplates, toTemplate, type Template } from '../shared/templates'
 import { documentExample, IMAGES } from './example'
 
 let path: string
@@ -56,4 +57,58 @@ it('un documento que ya no valida no rompe la lista ni pierde sus imágenes', ()
   expect(store.get('vieja')).toBeNull()
   expect(store.usedImages()).toContain(old)
   log.mockRestore()
+})
+
+describe('plantillas', () => {
+  const template: Template = toTemplate(documentExample())
+  const named = (id: string) => allTemplates(store.listTemplates()).find(t => t.id === id)
+
+  it('empieza con las seis incluidas, sin cambios', () => {
+    const all = allTemplates(store.listTemplates())
+    expect(all).toHaveLength(6)
+    expect(all.every(t => t.included && !t.changed)).toBe(true)
+  })
+
+  it('funciona con una base creada antes de que hubiera Plantillas', () => {
+    const id = store.create(documentExample())
+    new DatabaseSync(path).exec('DROP TABLE templates')
+    const reopened = new SqliteStore(path)
+    expect(reopened.listTemplates()).toEqual([])
+    expect(reopened.get(id)).toEqual(documentExample())
+  })
+
+  it('guarda las del usuario aparte, también tras reiniciar', () => {
+    store.putTemplate({ id: 'mia', name: 'La mía', template })
+    expect(allTemplates(new SqliteStore(path).listTemplates()).at(-1)).toEqual({ id: 'mia', name: 'La mía', template, included: false, changed: false })
+  })
+
+  it('una incluida se puede cambiar y restaurar', () => {
+    const { id, name, template: original } = includedTemplates[0]!
+    store.putTemplate({ id, name, template })
+    expect(named(id)).toMatchObject({ included: true, changed: true, template })
+    expect(allTemplates(store.listTemplates())).toHaveLength(6)
+    store.removeTemplate(id)
+    expect(named(id)).toMatchObject({ changed: false, template: original })
+  })
+
+  it('una guardada que ya no valida no rompe la lista', () => {
+    const { id } = includedTemplates[0]!
+    new DatabaseSync(path).prepare('INSERT INTO templates (id, name, document) VALUES (?, ?, ?)').run(id, 'x', '{}')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(named(id)).toMatchObject({ changed: false })
+    log.mockRestore()
+  })
+
+  it('cambiar o borrar una Plantilla no altera las Composiciones', () => {
+    const document = documentExample()
+    const id = store.create(document)
+    store.putTemplate({ id: 'mia', name: 'La mía', template })
+    store.removeTemplate('mia')
+    expect(store.get(id)).toEqual(document)
+  })
+
+  it('la imagen de Fondo de una Plantilla cuenta como usada', () => {
+    store.putTemplate({ id: 'mia', name: 'La mía', template: { ...template, background: { type: 'image', id: IMAGES.background } } })
+    expect(store.usedImages()).toEqual(new Set([IMAGES.background]))
+  })
 })

@@ -14,3 +14,6 @@ export function normalizeUrl(input: string): string | null {
     return null
   }
 }
+
+/** La dirección como se muestra: sin https://, www ni barra final. */
+export const displayUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?|\/$/g, '')

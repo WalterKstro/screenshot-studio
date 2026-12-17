@@ -23,7 +23,7 @@ definePageMeta({
   },
 })
 
-const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, download } = useStudio()
+const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, start, download } = useStudio()
 
 const formatOptions = computed(() => (Object.entries(formats) as [Format, string][])
   .map(([value, name]) => ({ value, name, disabled: value === 'jpeg' && background.value.type === 'transparent' })))
@@ -101,7 +101,7 @@ function nudge(event: KeyboardEvent) {
         <button v-if="saving.status === 'deleted'" type="button" class="button button-small text-ink" @click="saveAsNew">Guardar como nueva</button>
       </div>
       <div class="order-last w-full max-w-xl xl:order-none xl:w-auto xl:flex-1">
-        <UrlForm :initial="url" :server-error="mainError" :action="mainError ? 'Reintentar' : 'Volver a capturar'" />
+        <UrlForm :initial="url" :server-error="mainError" :action="mainError ? 'Reintentar' : 'Volver a capturar'" @go="start" />
       </div>
       <div class="ml-auto">
         <div class="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5">
@@ -135,7 +135,10 @@ function nudge(event: KeyboardEvent) {
         <p class="mt-4 text-center text-sm text-dim tabular-nums">Arrastra para mover. Se descarga a {{ size.width * scale }} × {{ size.height * scale }} px.</p>
       </main>
 
-      <aside class="border-line bg-panel p-5 max-lg:order-3 max-lg:border-t lg:overflow-y-auto lg:border-l" aria-label="Fondo y tamaño"><BackgroundPanel /></aside>
+      <aside class="border-line bg-panel p-5 max-lg:order-3 max-lg:border-t lg:overflow-y-auto lg:border-l" aria-label="Fondo, tamaño y plantilla">
+        <BackgroundPanel />
+        <SaveTemplate class="mt-7" />
+      </aside>
     </div>
   </div>
 </template>

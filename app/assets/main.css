@@ -58,4 +58,10 @@
   }
   /* Cuadrícula que señala un Fondo transparente */
   .checker { background: repeating-conic-gradient(oklch(0.36 0 0) 0 25%, oklch(0.29 0 0) 0 50%) 0 0 / 24px 24px; }
+  .text-button {
+    @apply min-h-8 cursor-pointer underline-offset-4 hover:text-ink hover:underline disabled:cursor-default disabled:opacity-50;
+  }
+  .dialog {
+    @apply m-auto w-[min(26rem,calc(100vw-3rem))] rounded-lg border border-edge bg-panel p-6 text-ink backdrop:bg-black/60;
+  }
 }

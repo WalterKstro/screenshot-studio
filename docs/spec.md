@@ -7,7 +7,7 @@ App web personal. Convierte una URL en una imagen nítida y presentable para por
 
 ## Flujo
 1. **Inicio**: campo de URL; debajo, Composiciones recientes. Subir imagen propia es una opción secundaria.
-2. **Plantillas**: se captura en desktop, tablet y mobile; las Plantillas se muestran con esas Capturas ya puestas.
+2. **Plantillas**: se muestran con el sitio ya puesto. Se hace una Captura por cada tipo de pantalla que usan, de una en una, y se puede elegir sin esperar a todas. Una Imagen propia también pasa por aquí.
 3. **Editor**: Composición al centro; panel con Marco, Fondo, Ángulo y Tamaño.
 4. **Exportar**: botón siempre visible.
 
@@ -45,6 +45,12 @@ PNG, JPG, WebP. 16:9, 4:3, 1:1 o personalizado. 1x o 2x. JPG no admite fondo tra
 ## Plantillas
 Seis incluidas, editables y restaurables. Se pueden crear a partir de una Composición. Editar una Plantilla no cambia Composiciones existentes.
 
+- Incluidas: Laptop, Laptop y teléfono, Todas las pantallas, Laptop en ángulo, Teléfono en ángulo y Navegador.
+- Se crean y se editan desde el editor, con «Guardar como plantilla»: una nueva con nombre, o reemplazar una existente.
+- Guardan Marcos, posiciones, ángulos, sombras, Fondo y Tamaño. Nunca el sitio ni las imágenes de las Escenas.
+- Las del usuario se borran; las incluidas se restauran.
+- No se puede aplicar otra Plantilla a una Composición ya empezada: perdería sus ajustes.
+
 ## Guardado
 Automático. Composiciones y Plantillas tras una interfaz; archivos tras otra (ADR 0003).
 
@@ -64,7 +70,7 @@ Nuxt 4, TypeScript, Tailwind, Bun, Playwright, SQLite, Docker. Railway primero. 
 2. Flujo mínimo desplegado: contraseña, URL, Captura, un Marco, un Fondo, exportar (construido y probado en Docker local; falta desplegar).
 3. Editor completo (construido y probado en Docker local).
 4. Guardado y recientes (construido y probado en Docker local).
-5. Plantillas.
+5. Plantillas (construido y probado en Docker local).
 
 ## Fuera de v1
 Texto, modelos 3D, página completa, sitios con login, cuentas, otros idiomas.

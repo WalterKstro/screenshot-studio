@@ -30,7 +30,8 @@ export default defineNuxtConfig({
   routeRules: {
     // La página que fotografía Chromium es estática: no necesita JavaScript
     '/render': { noScripts: true },
-    // El editor vive en el navegador: su estado no se prepara en el servidor
+    // Viven en el navegador: su estado no se prepara en el servidor
     '/editor/**': { ssr: false },
+    '/templates': { ssr: false },
   },
 })

@@ -1,6 +1,7 @@
 import { defaultFrame, gradients, sceneWidth, sizes, type Background, type Capture, type Composition, type CompositionDocument, type DraftScene, type Format } from '~~/shared/composition'
 import { viewportOf, type DeviceId, type Frame } from '~~/shared/frames'
-import { normalizeUrl } from '~~/shared/url'
+import type { Template } from '~~/shared/templates'
+import { displayUrl, normalizeUrl } from '~~/shared/url'
 
 export type StudioScene = Omit<DraftScene, 'capture'> & {
   id: number
@@ -17,14 +18,11 @@ export type StudioScene = Omit<DraftScene, 'capture'> & {
 
 const MAX_SCENES = 3
 let nextId = 1
-// Capturas ya hechas o en camino: cambiar de Marco y volver no repite el trabajo.
-// Caducan antes de que el servidor borre las que nadie usa (server/utils/cleanup.ts)
-const CACHE_FOR = 12 * 3_600_000
-const cache = new Map<string, Promise<Capture>>()
-const failed = new Set<string>()
+// Lo último que pidió cada Escena: lo que llegue de antes ya no sirve
+const latest = new Map<number, Promise<Capture>>()
 
-// Dónde aparece cada Escena nueva, en proporción de la Composición
-const SPOTS = [{ x: 0.5, y: 0.5, scale: 1 }, { x: 0.82, y: 0.62, scale: 0.72 }, { x: 0.17, y: 0.66, scale: 0.6 }]
+// Dónde aparecen la segunda y la tercera Escena, en proporción de la Composición
+const SPOTS = [{ x: 0.82, y: 0.62, scale: 0.72 }, { x: 0.17, y: 0.66, scale: 0.6 }]
 // Las Escenas que acompañan a la primera usan pantallas pequeñas, que la tapan menos
 const COMPANIONS: DeviceId[] = ['iphone-18-pro', 'ipad-pro-11', 'macbook-pro-14']
 
@@ -56,50 +54,35 @@ export function useStudio() {
   /** El error que corresponde a la dirección principal */
   const mainError = computed(() => scenes.value.find(s => s.source === 'main' && s.error)?.error ?? '')
 
-  function explain(e: unknown) {
-    const { statusCode, data } = e as { statusCode?: number, data?: { message?: string } }
-    if (statusCode === 401) navigateTo('/login')
-    return data?.message || 'No hay conexión con el servidor. Inténtalo de nuevo.'
-  }
-
   /** Lo que hay que pedir para una Escena; null si usa una imagen propia. */
   const wanted = (s: StudioScene) => (s.source === 'upload'
     ? null
     : { url: s.source === 'own' ? s.ownUrl : url.value, viewport: viewportOf(s.frame), scroll: s.scroll, wait: s.wait })
 
-  async function load(s: StudioScene, { fresh = false } = {}) {
+  async function load(s: StudioScene) {
     s.error = ''
     const body = wanted(s)
     if (!body) {
+      latest.delete(s.id)
       s.capture = s.upload
       s.status = 'ready'
       s.address = ''
       return
     }
-    const key = JSON.stringify(body)
-    s.address = body.url.replace(/^https?:\/\/(www\.)?|\/$/g, '')
+    s.address = displayUrl(body.url)
     s.status = 'capturing'
     s.capture = null
-    if (fresh || failed.delete(key)) cache.delete(key)
-    let pending = cache.get(key)
-    if (!pending) {
-      pending = $fetch<Capture>('/api/captures', { method: 'POST', body })
-      cache.set(key, pending)
-      const request = pending
-      setTimeout(() => { if (cache.get(key) === request) cache.delete(key) }, CACHE_FOR)
-    }
-    // Si mientras tanto se pidió otra cosa, este resultado ya no sirve
-    const current = () => JSON.stringify(wanted(s)) === key && cache.get(key) === pending
+    const request = requestCapture(body)
+    latest.set(s.id, request)
     try {
-      const capture = await pending
-      if (!current()) return
+      const capture = await request
+      if (latest.get(s.id) !== request) return
       s.capture = capture
       s.status = 'ready'
     }
     catch (e) {
-      if (!current()) return
-      failed.add(key)
-      s.error = explain(e)
+      if (latest.get(s.id) !== request) return
+      s.error = explainError(e)
       s.status = 'error'
     }
   }
@@ -146,34 +129,46 @@ export function useStudio() {
     for (const s of scenes.value) if (!s.capture) load(s)
   }
 
-  function addScene(upload?: Capture) {
+  /** Empieza una Composición nueva con una Plantilla y un sitio, o una Imagen propia. */
+  function startFrom(template: Template, site: string, image: Capture | null) {
+    reset()
+    url.value = site
+    size.value = { ...template.size }
+    background.value = { ...template.background }
+    scenes.value = template.scenes.map(s => ({ ...structuredClone(toRaw(s)), ...newContent(image) }))
+    for (const s of scenes.value) load(s)
+  }
+
+  const newContent = (image: Capture | null) => ({
+    id: nextId++,
+    capture: null,
+    address: '',
+    source: image ? 'upload' as const : 'main' as const,
+    ownUrl: '',
+    upload: image,
+    scroll: 0,
+    wait: 0,
+    status: 'capturing' as const,
+    error: '',
+  })
+
+  function addScene() {
     const index = scenes.value.length
     if (index >= MAX_SCENES) return
-    const spot = SPOTS[index]!
+    const spot = SPOTS[index - 1]!
     const used = scenes.value.map(s => viewportOf(s.frame))
-    const device = index ? COMPANIONS.find(d => !used.includes(d))! : 'macbook-pro-14'
-    const frame: Frame = { type: 'device', device, style: realisticFrames ? 'realistic' : 'generic' }
-    // Sin dirección principal solo se puede repetir la imagen propia
-    const image = upload ?? (url.value ? null : scene.value?.upload ?? null)
+    const frame: Frame = { type: 'device', device: COMPANIONS.find(d => !used.includes(d))!, style: realisticFrames ? 'realistic' : 'generic' }
     const half = sceneWidth({ frame, scale: spot.scale }, size.value) / 2 + size.value.width * 0.03
     const x = Math.min(size.value.width - half, Math.max(half, size.value.width * spot.x))
     scenes.value.push({
-      id: nextId++,
-      capture: null,
-      address: '',
       frame,
       x: Math.round(x),
       y: Math.round(size.value.height * spot.y),
       scale: spot.scale,
       rotate: { x: 0, y: 0, z: 0 },
       shadow: 50,
-      source: image ? 'upload' : 'main',
-      ownUrl: '',
-      upload: image,
-      scroll: 0,
-      wait: 0,
-      status: 'capturing',
-      error: '',
+      // Sin dirección principal solo se puede repetir la imagen propia
+      ...newContent(url.value ? null : scene.value?.upload ?? null),
     })
     selected.value = index
     load(scenes.value[index]!)
@@ -189,29 +184,14 @@ export function useStudio() {
     selected.value = scenes.value.length - 1
   }
 
-  /** Empieza otra Composición con esta dirección. Devuelve false si no es válida; en ese caso no cambia nada. */
-  function startNew(input: string) {
-    if (!normalizeUrl(input)) return false
-    reset()
-    return start(input)
-  }
-
-  function startWithImage(image: Capture) {
-    reset()
-    addScene(image)
-  }
-
-  /** Captura la dirección principal. Devuelve false si no es válida; en ese caso no empieza nada. */
-  function start(input: string) {
-    const normalized = normalizeUrl(input)
-    if (!normalized) return false
-    url.value = normalized
+  /** Captura otra vez la dirección principal, que puede haber cambiado. */
+  function start(site: string) {
+    url.value = site
     exportError.value = ''
-    if (!scenes.value.length) addScene()
+    forgetCaptures(site)
     // Si ninguna Escena muestra el sitio principal, pasa a mostrarlo la seleccionada
-    else if (!scenes.value.some(s => s.source === 'main')) useMainUrl(scene.value!)
-    else for (const s of scenes.value) if (s.source === 'main') load(s, { fresh: true })
-    return true
+    if (!scenes.value.some(s => s.source === 'main')) useMainUrl(scene.value!)
+    else for (const s of scenes.value) if (s.source === 'main') load(s)
   }
 
   function setOwnUrl(s: StudioScene, input: string) {
@@ -219,7 +199,8 @@ export function useStudio() {
     if (!normalized) return false
     s.ownUrl = normalized
     s.source = 'own'
-    load(s, { fresh: true })
+    forgetCaptures(normalized)
+    load(s)
     return true
   }
 
@@ -251,7 +232,7 @@ export function useStudio() {
   /** Sube un archivo. Si falla, lanza un Error con el mensaje para la persona. */
   async function upload(file: File) {
     try { return await $fetch<Capture>('/api/uploads', { method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' } }) }
-    catch (e) { throw new Error(explain(e)) }
+    catch (e) { throw new Error(explainError(e)) }
   }
 
   async function download() {
@@ -273,7 +254,7 @@ export function useStudio() {
     catch (e) {
       // Con responseType blob, el mensaje del servidor llega sin interpretar
       exportError.value = (e as { statusCode?: number }).statusCode === 401
-        ? explain(e)
+        ? explainError(e)
         : 'No se pudo generar la imagen. Inténtalo de nuevo.'
     }
     finally { exporting.value = false }
@@ -281,6 +262,6 @@ export function useStudio() {
 
   return {
     id, saving, realisticFrames, url, size, background, keptBackgrounds, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, MAX_SCENES,
-    reset, toDocument, restore, start, startNew, startWithImage, load, addScene, removeScene, bringToFront, setOwnUrl, useMainUrl, setFrame, setSize, setBackground, upload, download,
+    reset, toDocument, restore, start, startFrom, load, addScene, removeScene, bringToFront, setOwnUrl, useMainUrl, setFrame, setSize, setBackground, upload, download,
   }
 }
