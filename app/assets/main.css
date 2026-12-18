@@ -62,6 +62,6 @@
     @apply min-h-8 cursor-pointer underline-offset-4 hover:text-ink hover:underline disabled:cursor-default disabled:opacity-50;
   }
   .dialog {
-    @apply m-auto w-[min(26rem,calc(100vw-3rem))] rounded-lg border border-edge bg-panel p-6 text-ink backdrop:bg-black/60;
+    @apply m-auto w-[min(26rem,calc(100vw-3rem))] rounded-lg border border-edge bg-panel overscroll-contain p-6 text-ink backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-black/60;
   }
 }

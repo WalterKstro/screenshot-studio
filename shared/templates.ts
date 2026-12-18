@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { compositionSchema, sceneSchema, type CompositionDocument } from './composition'
-import type { DeviceId, Frame } from './frames'
+import type { DeviceId, Frame, ViewportId } from './frames'
 
 /** Una Composición sin contenido: ni sitio, ni Capturas, ni Imágenes propias. */
 export const templateSchema = compositionSchema.extend({
@@ -75,4 +75,29 @@ export function allTemplates(stored: StoredTemplate[]): ListedTemplate[] {
 
 export function toTemplate({ size, background, scenes }: CompositionDocument): Template {
   return { size, background, scenes: scenes.map(({ frame, x, y, scale, rotate, shadow }) => ({ frame, x, y, scale, rotate, shadow })) }
+}
+
+/** Lo que muestra una Escena y en qué pantalla, sin cómo está colocada. */
+export type Content = Pick<CompositionDocument['scenes'][number], 'source' | 'ownUrl' | 'upload' | 'scroll' | 'wait' | 'capture'> & { screen: ViewportId }
+
+/**
+ * Reparte lo que ya muestra una Composición entre las pantallas de otra Plantilla.
+ * Primero por tipo de pantalla, contando lo que se quedó antes sin Escena; después, lo actual en orden.
+ * Lo que quede con `capture` null hay que capturarlo.
+ */
+export function placeContents(screens: ViewportId[], url: string, current: Content[], spare: Content[]) {
+  const left = [...current, ...spare]
+  const take = (found: Content | undefined) => (found ? left.splice(left.indexOf(found), 1)[0]! : null)
+
+  const placed = screens.map(screen => take(left.find(c => c.screen === screen)))
+  const upload = url ? null : [...current, ...spare].find(c => c.upload)?.upload ?? null
+  const contents = screens.map((screen, i): Content => {
+    const same = placed[i]
+    if (same) return same
+    const moved = take(left.find(c => current.includes(c)))
+    if (moved) return { ...moved, screen, capture: moved.source === 'upload' ? moved.upload : null }
+    return { screen, source: upload ? 'upload' : 'main', ownUrl: '', upload, scroll: 0, wait: 0, capture: upload }
+  })
+  // Si el sitio se captura otra vez mientras tanto, la Captura de antes ya no serviría
+  return { contents, spare: left.map(c => ({ ...c, capture: c.source === 'upload' ? c.upload : null })) }
 }

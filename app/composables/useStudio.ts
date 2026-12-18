@@ -1,6 +1,6 @@
 import { defaultFrame, gradients, sceneWidth, sizes, type Background, type Capture, type Composition, type CompositionDocument, type DraftScene, type Format } from '~~/shared/composition'
 import { viewportOf, type DeviceId, type Frame } from '~~/shared/frames'
-import type { Template } from '~~/shared/templates'
+import { placeContents, type Content, type Template } from '~~/shared/templates'
 import { displayUrl, normalizeUrl } from '~~/shared/url'
 
 export type StudioScene = Omit<DraftScene, 'capture'> & {
@@ -16,6 +16,19 @@ export type StudioScene = Omit<DraftScene, 'capture'> & {
   error: string
 }
 
+/** La Composición como estaba antes de cambiar de Plantilla */
+type Before = {
+  url: string
+  size: Composition['size']
+  background: Background
+  keptBackgrounds: Partial<Record<Background['type'], Background>>
+  scenes: StudioScene[]
+  selected: number
+  spare: Content[]
+  /** El Fondo transparente de la Plantilla obligó a dejar el JPG */
+  wasJpeg: boolean
+}
+
 const MAX_SCENES = 3
 let nextId = 1
 // Lo último que pidió cada Escena: lo que llegue de antes ya no sirve
@@ -28,6 +41,9 @@ const COMPANIONS: DeviceId[] = ['iphone-18-pro', 'ipad-pro-11', 'macbook-pro-14'
 
 const defaultSize = (): Composition['size'] => ({ width: sizes[0]!.width, height: sizes[0]!.height })
 const defaultBackground = (): Background => ({ type: 'gradient', from: gradients[0]![0], to: gradients[0]![1], angle: 135 })
+
+const copyBackgrounds = (kept: Before['keptBackgrounds']): Before['keptBackgrounds'] =>
+  Object.fromEntries(Object.entries(kept).map(([type, b]) => [type, { ...b }]))
 
 /** Estado de la Composición en curso. Lo guarda useSaving. */
 export function useStudio() {
@@ -47,6 +63,12 @@ export function useStudio() {
   const exporting = useState('exporting', () => false)
   const exportError = useState('exportError', () => '')
 
+  /** Lo que mostraban las Escenas que desaparecieron al cambiar de Plantilla */
+  const spare = useState<Content[]>('spare', () => [])
+  const befores = useState<Before[]>('befores', () => [])
+  /** Cambia con cada Plantilla aplicada o deshecha: los paneles con estado propio empiezan de cero */
+  const arrangement = useState('arrangement', () => 0)
+
   const scene = computed(() => scenes.value[selected.value])
   const composition = computed(() => ({ size: size.value, background: background.value, scenes: scenes.value }))
   const ready = computed(() => scenes.value.length > 0 && scenes.value.every(s => s.status === 'ready'))
@@ -55,7 +77,7 @@ export function useStudio() {
   const mainError = computed(() => scenes.value.find(s => s.source === 'main' && s.error)?.error ?? '')
 
   /** Lo que hay que pedir para una Escena; null si usa una imagen propia. */
-  const wanted = (s: StudioScene) => (s.source === 'upload'
+  const wanted = (s: Omit<StudioScene, 'id' | 'status' | 'error'>): CaptureRequest | null => (s.source === 'upload'
     ? null
     : { url: s.source === 'own' ? s.ownUrl : url.value, viewport: viewportOf(s.frame), scroll: s.scroll, wait: s.wait })
 
@@ -100,6 +122,8 @@ export function useStudio() {
     format.value = 'png'
     scale.value = 2
     exportError.value = ''
+    spare.value = []
+    befores.value = []
   }
 
   function toDocument(): CompositionDocument {
@@ -125,8 +149,12 @@ export function useStudio() {
     format.value = document.format
     scale.value = document.scale
     scenes.value = document.scenes.map(s => ({ ...s, id: nextId++, status: s.capture ? 'ready' : 'capturing', error: '' }))
-    // Las que se guardaron a medio capturar
-    for (const s of scenes.value) if (!s.capture) load(s)
+    for (const s of scenes.value) {
+      const body = wanted(s)
+      // Las que se guardaron a medio capturar
+      if (!s.capture) load(s)
+      else if (body) rememberCapture(body, s.capture)
+    }
   }
 
   /** Empieza una Composición nueva con una Plantilla y un sitio, o una Imagen propia. */
@@ -137,6 +165,62 @@ export function useStudio() {
     background.value = { ...template.background }
     scenes.value = template.scenes.map(s => ({ ...structuredClone(toRaw(s)), ...newContent(image) }))
     for (const s of scenes.value) load(s)
+  }
+
+  /** Las Escenas que tendría esta Composición con otra Plantilla, y lo que se quedaría sin sitio. */
+  function arrange(template: Template) {
+    const current = scenes.value.map(({ source, ownUrl, upload, scroll, wait, capture, frame }): Content =>
+      ({ source, ownUrl, upload, scroll, wait, capture, screen: viewportOf(frame) }))
+    const placed = placeContents(template.scenes.map(s => viewportOf(s.frame)), url.value, current, spare.value)
+    return {
+      spare: placed.spare,
+      scenes: template.scenes.map((s, i) => {
+        const { screen: _screen, ...content } = placed.contents[i]!
+        const next = { ...structuredClone(toRaw(s)), ...content, address: '' }
+        next.address = displayUrl(wanted(next)?.url ?? '')
+        return next
+      }),
+    }
+  }
+
+  /** Cambia la Plantilla de la Composición en curso, sin perder su sitio ni sus imágenes. */
+  function applyTemplate(template: Template) {
+    const next = arrange(template)
+    const now = background.value
+    befores.value.push({
+      url: url.value,
+      size: size.value,
+      // Copias: el panel de Fondo modifica los colores en el mismo objeto
+      background: { ...now },
+      keptBackgrounds: copyBackgrounds(keptBackgrounds.value),
+      scenes: scenes.value,
+      selected: selected.value,
+      spare: spare.value,
+      wasJpeg: format.value === 'jpeg' && template.background.type === 'transparent',
+    })
+    keptBackgrounds.value[now.type] = { ...now }
+    setBackground({ ...template.background })
+    size.value = { ...template.size }
+    spare.value = next.spare
+    selected.value = 0
+    scenes.value = next.scenes.map(s => ({ ...s, id: nextId++, status: s.capture ? 'ready' : 'capturing', error: '' }))
+    for (const s of scenes.value) if (!s.capture) load(s)
+    arrangement.value++
+  }
+
+  /** Vuelve a como estaba todo antes del último cambio de Plantilla. */
+  function undoTemplate() {
+    const before = befores.value.pop()
+    if (!before) return
+    url.value = before.url
+    size.value = before.size
+    keptBackgrounds.value = before.keptBackgrounds
+    setBackground(before.background)
+    if (before.wasJpeg) format.value = 'jpeg'
+    spare.value = before.spare
+    scenes.value = before.scenes
+    selected.value = before.selected
+    arrangement.value++
   }
 
   const newContent = (image: Capture | null) => ({
@@ -261,7 +345,7 @@ export function useStudio() {
   }
 
   return {
-    id, saving, realisticFrames, url, size, background, keptBackgrounds, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, MAX_SCENES,
-    reset, toDocument, restore, start, startFrom, load, addScene, removeScene, bringToFront, setOwnUrl, useMainUrl, setFrame, setSize, setBackground, upload, download,
+    id, saving, realisticFrames, url, size, background, keptBackgrounds, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, MAX_SCENES, befores, arrangement,
+    reset, toDocument, restore, start, startFrom, wanted, arrange, applyTemplate, undoTemplate, load, addScene, removeScene, bringToFront, setOwnUrl, useMainUrl, setFrame, setSize, setBackground, upload, download,
   }
 }

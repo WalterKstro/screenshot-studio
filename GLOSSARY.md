@@ -33,7 +33,7 @@ Lo que se ve detrás de las Escenas: sólido, degradado, textura, imagen del usu
 _Avoid_: Canvas, lienzo
 
 **Plantilla** (`Template`):
-Un punto de partida ya resuelto que define Marcos, posiciones, ángulos y Fondo, sin Capturas. Puede ser incluida o creada por el usuario a partir de una Composición, y ambas se pueden editar.
+Un arreglo ya resuelto que define Marcos, posiciones, ángulos, sombras, Fondo y Tamaño, sin Capturas. Se elige al empezar una Composición y se puede cambiar después por otra. Puede ser incluida o creada por el usuario a partir de una Composición, y ambas se pueden editar.
 _Avoid_: Preset, tema, layout
 
 **Tamaño** (`Size`):

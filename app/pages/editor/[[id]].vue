@@ -23,7 +23,7 @@ definePageMeta({
   },
 })
 
-const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, start, download } = useStudio()
+const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, arrangement, start, download } = useStudio()
 
 const formatOptions = computed(() => (Object.entries(formats) as [Format, string][])
   .map(([value, name]) => ({ value, name, disabled: value === 'jpeg' && background.value.type === 'transparent' })))
@@ -135,9 +135,9 @@ function nudge(event: KeyboardEvent) {
         <p class="mt-4 text-center text-sm text-dim tabular-nums">Arrastra para mover. Se descarga a {{ size.width * scale }} × {{ size.height * scale }} px.</p>
       </main>
 
-      <aside class="border-line bg-panel p-5 max-lg:order-3 max-lg:border-t lg:overflow-y-auto lg:border-l" aria-label="Fondo, tamaño y plantilla">
-        <BackgroundPanel />
-        <SaveTemplate class="mt-7" />
+      <aside class="border-line bg-panel p-5 max-lg:order-3 max-lg:border-t lg:overflow-y-auto lg:border-l" aria-label="Plantilla, fondo y tamaño">
+        <TemplatePanel />
+        <BackgroundPanel :key="arrangement" class="mt-7" />
       </aside>
     </div>
   </div>

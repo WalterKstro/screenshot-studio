@@ -47,8 +47,7 @@ async function save() {
 </script>
 
 <template>
-  <section aria-labelledby="template-title">
-    <h2 id="template-title" class="mb-2.5 font-semibold">Plantilla</h2>
+  <div>
     <button type="button" class="button button-small w-full" @click="open">Guardar como plantilla</button>
     <p role="status" class="text-sm break-words text-dim" :class="{ 'mt-2': done }">{{ done }}</p>
 
@@ -74,5 +73,5 @@ async function save() {
         </div>
       </form>
     </dialog>
-  </section>
+  </div>
 </template>

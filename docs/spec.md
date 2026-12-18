@@ -8,7 +8,7 @@ App web personal. Convierte una URL en una imagen nítida y presentable para por
 ## Flujo
 1. **Inicio**: campo de URL; debajo, Composiciones recientes. Subir imagen propia es una opción secundaria.
 2. **Plantillas**: se muestran con el sitio ya puesto. Se hace una Captura por cada tipo de pantalla que usan, de una en una, y se puede elegir sin esperar a todas. Una Imagen propia también pasa por aquí.
-3. **Editor**: Composición al centro; panel con Marco, Fondo, Ángulo y Tamaño.
+3. **Editor**: Composición al centro; paneles con Marco, Ángulo, Plantilla, Fondo y Tamaño.
 4. **Exportar**: botón siempre visible.
 
 ## Captura
@@ -49,7 +49,9 @@ Seis incluidas, editables y restaurables. Se pueden crear a partir de una Compos
 - Se crean y se editan desde el editor, con «Guardar como plantilla»: una nueva con nombre, o reemplazar una existente.
 - Guardan Marcos, posiciones, ángulos, sombras, Fondo y Tamaño. Nunca el sitio ni las imágenes de las Escenas.
 - Las del usuario se borran; las incluidas se restauran.
-- No se puede aplicar otra Plantilla a una Composición ya empezada: perdería sus ajustes.
+- Se puede cambiar de Plantilla desde el editor, en una ventana que las muestra con las imágenes ya puestas. La ventana solo sirve para elegir y no marca cuál es la actual.
+- Cambiarla conserva la Composición, su sitio, sus imágenes y el formato de descarga. Las imágenes van primero a la Escena de su mismo tipo de pantalla y las demás en orden; las Escenas de más muestran el sitio principal, o la Imagen propia si no hay sitio.
+- «Deshacer» retrocede un cambio de Plantilla cada vez, junto con lo que se haya retocado después. Mientras el editor siga abierto, también se recuerdan las imágenes que se quedaron sin Escena.
 
 ## Guardado
 Automático. Composiciones y Plantillas tras una interfaz; archivos tras otra (ADR 0003).
