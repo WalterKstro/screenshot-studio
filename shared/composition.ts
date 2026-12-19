@@ -122,6 +122,9 @@ export function lightness(color: string) {
   return 0.299 * r! + 0.587 * g! + 0.114 * b!
 }
 
+/** Distancia desde la que se mira una Escena inclinada, en píxeles de la Composición. */
+export const PERSPECTIVE = 2200
+
 /** Ancho de la Escena en píxeles de la Composición. */
 export function sceneWidth(scene: Pick<DraftScene, 'frame' | 'scale'>, size: Composition['size']) {
   const { width, height } = frameGeometry(scene.frame)

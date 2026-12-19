@@ -39,6 +39,8 @@
   .button-main {
     @apply border-ink bg-ink text-field hover:border-white hover:bg-white active:bg-dim disabled:hover:border-ink disabled:hover:bg-ink;
   }
+  /* Además de actuar, dice si ya está hecho */
+  .button-state { @apply border-line text-dim hover:text-ink aria-pressed:border-ink aria-pressed:bg-line aria-pressed:text-ink; }
   .button-small { @apply min-h-9 px-3 text-sm; }
   .number {
     @apply rounded border border-edge bg-field px-1.5 py-0.5 text-sm text-ink tabular-nums transition-colors placeholder:text-dim hover:border-dim;

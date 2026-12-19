@@ -1,8 +1,14 @@
 <script setup lang="ts">
+import type { Axis } from '~~/shared/centering'
 import { angles, defaultFrame, type Capture } from '~~/shared/composition'
 import { deviceIds, devices, type DeviceId, type Frame } from '~~/shared/frames'
 
 const { scenes, selected, scene, size, MAX_SCENES, addScene, removeScene, bringToFront, load, setFrame, setOwnUrl, realisticFrames, url } = useStudio()
+const { isCentered, center, flash } = useCentering()
+const centerOptions: { axis: Axis, name: string, label: string }[] = [
+  { axis: 'x', name: 'Horizontal', label: 'Centrar horizontal' },
+  { axis: 'y', name: 'Vertical', label: 'Centrar vertical' },
+]
 
 const frameOptions = [
   { id: 'none', name: 'Ninguno' },
@@ -70,6 +76,10 @@ function uploaded(capture: Capture) {
         <button type="button" class="button button-small flex-1" :disabled="scenes.length >= MAX_SCENES" @click="addScene()">Agregar dispositivo</button>
         <button v-if="scenes.length > 1" type="button" class="button button-small" @click="removeScene">Quitar</button>
       </div>
+      <button
+        v-if="scenes.length > 1" type="button" class="button button-small button-state mt-2 w-full" :aria-pressed="isCentered('group', ['x', 'y'])"
+        title="Centra todas las escenas juntas, sin cambiar la distancia entre ellas" @click="center('group', ['x', 'y'])"
+      >Centrar conjunto</button>
     </section>
 
     <section aria-labelledby="frame-title" class="space-y-3.5">
@@ -116,8 +126,20 @@ function uploaded(capture: Capture) {
     <section aria-labelledby="place-title" class="space-y-3">
       <h2 id="place-title" class="mb-2.5 font-semibold">Tamaño y posición</h2>
       <RangeField v-model="percent" label="Tamaño" :min="10" :max="300" unit="%" />
-      <RangeField v-model="scene.x" label="Horizontal" :min="0" :max="size.width" unit="px" />
-      <RangeField v-model="scene.y" label="Vertical" :min="0" :max="size.height" unit="px" />
+      <RangeField v-model="scene.x" label="Horizontal" :min="0" :max="size.width" unit="px" @update:model-value="flash(selected)" />
+      <RangeField v-model="scene.y" label="Vertical" :min="0" :max="size.height" unit="px" @update:model-value="flash(selected)" />
+      <div role="group" aria-labelledby="center-title">
+        <p id="center-title" class="mb-1.5 text-sm text-dim">Centrar</p>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button
+            v-for="option in centerOptions" :key="option.axis" type="button" class="button button-small button-state gap-2" :aria-label="option.label"
+            :aria-pressed="isCentered(selected, [option.axis])" @click="center(selected, [option.axis])"
+          >
+            <svg viewBox="0 0 16 16" class="size-4 shrink-0" :class="{ 'rotate-90': option.axis === 'y' }" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1v3M8 12v3" /><rect x="2" y="4.5" width="12" height="7" rx="1" /></svg>
+            {{ option.name }}
+          </button>
+        </div>
+      </div>
       <RangeField v-model="scene.shadow" label="Sombra" :min="0" :max="100" unit="%" />
       <button v-if="selected < scenes.length - 1" type="button" class="button button-small w-full" @click="bringToFront">Traer al frente</button>
     </section>

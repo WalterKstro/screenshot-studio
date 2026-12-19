@@ -20,6 +20,18 @@ _Avoid_: Archivo, importación
 Una Captura o Imagen propia junto con su único Marco, su posición, su escala y su ángulo dentro de la Composición.
 _Avoid_: Capa, elemento, objeto
 
+**Conjunto** (`Group`):
+Todas las Escenas de una Composición tomadas como un solo bloque, sin cambiar la distancia entre ellas.
+_Avoid_: Grupo, selección
+
+**Centro visible** (`VisibleCenter`):
+El punto medio de lo que se ve de una Escena o del Conjunto, ya con su ángulo y sin contar la sombra. Es el que decide si algo está centrado; en una Escena inclinada no coincide con su eje de giro.
+_Avoid_: Centro, posición
+
+**Guía** (`Guide`):
+Línea que aparece en el editor mientras se mueve una Escena, o el Conjunto, y su Centro visible coincide con el de la Composición o el de otra Escena. No es parte de la Composición.
+_Avoid_: Regla, línea de ayuda, cuadrícula
+
 **Marco** (`Frame`):
 Lo que rodea a una Captura. Es exactamente uno de tres: ninguno, navegador o Dispositivo.
 _Avoid_: Mockup, borde, contenedor

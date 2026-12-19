@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { backgroundStyle, lightness, sceneWidth, type DraftComposition } from '~~/shared/composition'
+import { backgroundStyle, lightness, PERSPECTIVE, sceneWidth, type DraftComposition } from '~~/shared/composition'
 import { BROWSER_BAR, devices, frameGeometry, viewports } from '~~/shared/frames'
 
 // Dibuja la Composición. Lo usan el editor y la Exportación, para que siempre coincidan.
@@ -46,7 +46,7 @@ const scenes = computed(() => composition.scenes.map((scene) => {
       height: u(height * factor),
       left: u(scene.x - width * factor / 2),
       top: u(scene.y - height * factor / 2),
-      transform: `perspective(${u(2200)}) rotateX(${rotate.x}deg) rotateY(${rotate.y}deg) rotateZ(${rotate.z}deg) scale(${1 / factor})`,
+      transform: `perspective(${u(PERSPECTIVE)}) rotateX(${rotate.x}deg) rotateY(${rotate.y}deg) rotateZ(${rotate.z}deg) scale(${1 / factor})`,
       willChange: factor > 1 ? 'transform' : undefined,
     },
     outline: { outlineWidth: u(3 * factor), outlineOffset: u(8 * factor), borderRadius: u(8 * factor) },

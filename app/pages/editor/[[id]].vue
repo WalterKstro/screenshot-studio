@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dragBy, stepBy, type Guide, type Moving } from '~~/shared/centering'
 import { formats, type Format } from '~~/shared/composition'
 
 definePageMeta({
@@ -34,6 +35,7 @@ const announcement = computed(() => {
 
 useHead({ title: () => (url.value ? `${new URL(url.value).hostname.replace(/^www\./, '')} · Screenshot Studio` : 'Screenshot Studio') })
 
+const { shown, spoken, shift, hold, release, flash } = useCentering()
 const { id, saving, pending, flush, schedule, saveAsNew } = useSaving()
 const route = useRoute()
 let leaving = false
@@ -64,30 +66,56 @@ onBeforeUnmount(() => {
 })
 
 const stage = useTemplateRef('stage')
-const SNAP = 10
-let drag: { x: number, y: number, left: number, top: number, unit: number } | null = null
+/** Alcance del imán, en píxeles de la pantalla: se siente igual con la ventana grande o pequeña */
+const REACH = 8
+/** Lo que hay que mover el mouse para que sea un arrastre y no un clic con mal pulso */
+const SLACK = 3
+let drag: { x: number, y: number, unit: number, what: Moving, from: StudioScene[], moving: boolean } | null = null
 
 function grab(event: PointerEvent) {
   const hit = (event.target as Element).closest<HTMLElement>('[data-scene]')
   if (!hit || event.button !== 0) return
   selected.value = Number(hit.dataset.scene)
   const { width } = stage.value!.querySelector('.composition')!.getBoundingClientRect()
-  drag = { x: event.clientX, y: event.clientY, left: scene.value!.x, top: scene.value!.y, unit: size.value.width / width }
+  drag = {
+    x: event.clientX,
+    y: event.clientY,
+    unit: size.value.width / width,
+    what: event.shiftKey && scenes.value.length > 1 ? 'group' : selected.value,
+    from: scenes.value.map(s => ({ ...s })),
+    moving: false,
+  }
   stage.value!.setPointerCapture(event.pointerId)
 }
 function move(event: PointerEvent) {
   if (!drag) return
-  const snap = (value: number, center: number) => Math.round(Math.abs(value - center) < SNAP ? center : value)
-  scene.value!.x = snap(drag.left + (event.clientX - drag.x) * drag.unit, size.value.width / 2)
-  scene.value!.y = snap(drag.top + (event.clientY - drag.y) * drag.unit, size.value.height / 2)
+  const by = { x: event.clientX - drag.x, y: event.clientY - drag.y }
+  if (!drag.moving && Math.hypot(by.x, by.y) < SLACK) return
+  drag.moving = true
+  const free = event.metaKey || event.ctrlKey
+  const { unit, what, from } = drag
+  shift(what, dragBy(from, what, size.value, { x: by.x * unit, y: by.y * unit }, free ? 0 : REACH * unit), from)
+  hold(what)
+}
+function drop() {
+  if (drag?.moving) release()
+  drag = null
 }
 function nudge(event: KeyboardEvent) {
   const step = event.shiftKey ? 20 : 2
   const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key]
-  if (!by) return
+  if (!by || drag) return
   event.preventDefault()
-  scene.value!.x += by[0]!
-  scene.value!.y += by[1]!
+  shift(selected.value, stepBy(scenes.value, selected.value, size.value, { x: by[0]!, y: by[1]! }))
+  flash(selected.value)
+}
+
+// Con `translate` el navegador la suavizaría entre dos píxeles y se vería gris
+const guideStyle = ({ axis, at, from, to }: Guide) => {
+  const u = (n: number) => `calc(var(--u) * ${n})`
+  return axis === 'x'
+    ? { left: `calc(${u(at)} - 0.5px)`, top: u(from), width: '1px', height: u(to - from) }
+    : { left: u(from), top: `calc(${u(at)} - 0.5px)`, width: u(to - from), height: '1px' }
 }
 </script>
 
@@ -119,10 +147,11 @@ function nudge(event: KeyboardEvent) {
       <main class="flex min-h-0 min-w-0 flex-col p-5 max-lg:order-1 lg:p-8">
         <h1 class="sr-only">Editor</h1>
         <p role="status" class="sr-only">{{ announcement }}</p>
+        <p role="status" class="sr-only">{{ spoken }}</p>
         <div
           ref="stage" class="stage grid h-[60vw] place-items-center lg:h-auto lg:flex-1" tabindex="0" role="group" aria-label="Composición. Mueve la escena seleccionada con las flechas."
           :style="{ '--u': `min(100cqw / ${size.width}, 100cqh / ${size.height})` }"
-          @pointerdown="grab" @pointermove="move" @pointerup="drag = null" @pointercancel="drag = null" @keydown="nudge"
+          @pointerdown="grab" @pointermove="move" @pointerup="drop" @pointercancel="drop" @keydown="nudge"
         >
           <CompositionView :composition="composition" :factor="2" :selected="scenes.length > 1 ? selected : -1" class="composition" :class="{ checker: background.type === 'transparent' }">
             <template #default="{ index }">
@@ -131,8 +160,13 @@ function nudge(event: KeyboardEvent) {
               </div>
             </template>
           </CompositionView>
+          <!-- Fuera de CompositionView, que también dibuja la Exportación -->
+          <div class="guides" aria-hidden="true">
+            <div v-for="g in shown" :key="g.axis" class="guide" :style="guideStyle(g)" />
+          </div>
         </div>
-        <p class="mt-4 text-center text-sm text-dim tabular-nums">Arrastra para mover. Se descarga a {{ size.width * scale }} × {{ size.height * scale }} px.</p>
+        <p class="mt-4 text-center text-sm text-dim">Arrastra para mover{{ scenes.length > 1 ? '; con Mayús, todas las escenas juntas' : '' }}. Con Cmd o Ctrl no se pega al centro.</p>
+        <p class="text-center text-sm text-dim tabular-nums">Se descarga a {{ size.width * scale }} × {{ size.height * scale }} px.</p>
       </main>
 
       <aside class="border-line bg-panel p-5 max-lg:order-3 max-lg:border-t lg:overflow-y-auto lg:border-l" aria-label="Plantilla, fondo y tamaño">
@@ -144,7 +178,12 @@ function nudge(event: KeyboardEvent) {
 </template>
 
 <style scoped>
-.stage { container-type: size; }
+/* Sin esto, arrastrar con Mayús selecciona las imágenes como si fueran texto */
+.stage { container-type: size; user-select: none; -webkit-user-select: none; }
+.composition, .guides { grid-area: 1 / 1; }
+.guides { position: relative; width: calc(var(--u) * v-bind('size.width')); height: calc(var(--u) * v-bind('size.height')); pointer-events: none; }
+/* Blanca con borde oscuro: se distingue sobre cualquier Fondo sin meter color en la interfaz */
+.guide { position: absolute; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6); }
 .stage :deep([data-scene]) { cursor: grab; touch-action: none; }
 .stage:active :deep([data-scene]) { cursor: grabbing; }
 /* La Escena se dibuja al doble y se reduce: el texto se compensa */

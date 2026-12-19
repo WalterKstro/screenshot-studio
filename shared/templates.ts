@@ -20,6 +20,7 @@ const flat = { x: 0, y: 0, z: 0 }
 const size = { width: 1600, height: 900 }
 const device = (id: DeviceId): Frame => ({ type: 'device', device: id, style: 'realistic' })
 
+// Las inclinadas no están en la mitad exacta: así queda centrado lo que se ve
 export const includedTemplates: StoredTemplate[] = [
   { id: 'laptop', name: 'Laptop', template: {
     size,
@@ -46,12 +47,12 @@ export const includedTemplates: StoredTemplate[] = [
   { id: 'laptop-angle', name: 'Laptop en ángulo', template: {
     size,
     background: { type: 'gradient', from: '#4b5a78', to: '#151a26', angle: 135 },
-    scenes: [{ frame: device('macbook-pro-14'), x: 800, y: 450, scale: 1.1, rotate: { x: 8, y: -20, z: 2 }, shadow: 60 }],
+    scenes: [{ frame: device('macbook-pro-14'), x: 750, y: 444, scale: 1.1, rotate: { x: 8, y: -20, z: 2 }, shadow: 60 }],
   } },
   { id: 'phone-angle', name: 'Teléfono en ángulo', template: {
     size,
     background: { type: 'gradient', from: '#4f46e5', to: '#db2777', angle: 135 },
-    scenes: [{ frame: device('iphone-18-pro'), x: 800, y: 450, scale: 1.1, rotate: { x: 14, y: -22, z: 10 }, shadow: 60 }],
+    scenes: [{ frame: device('iphone-18-pro'), x: 798, y: 429, scale: 1.1, rotate: { x: 14, y: -22, z: 10 }, shadow: 60 }],
   } },
   { id: 'browser', name: 'Navegador', template: {
     size,

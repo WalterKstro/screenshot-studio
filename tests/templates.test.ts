@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { guides } from '../shared/centering'
 import { sceneWidth } from '../shared/composition'
 import { frameGeometry } from '../shared/frames'
 import { includedTemplates, placeContents, templateName, templateSchema, toTemplate, type Content } from '../shared/templates'
@@ -17,6 +18,10 @@ describe.each(includedTemplates)('plantilla $name', ({ template }) => {
       expect(s.y + height / 2).toBeLessThan(template.size.height)
     }
   })
+})
+
+it.each(includedTemplates.filter(t => t.template.scenes.length === 1))('la única Escena de $name se ve centrada', ({ template }) => {
+  expect(guides(template.scenes, 0, template.size)).toHaveLength(2)
 })
 
 it('una Plantilla no guarda el sitio, las Capturas ni las Imágenes propias', () => {

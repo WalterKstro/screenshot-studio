@@ -24,6 +24,10 @@ App web personal. Convierte una URL en una imagen nítida y presentable para por
 - 1 a 3 Escenas. Misma URL por defecto, editable en cada una.
 - Marco: ninguno, navegador (claro u oscuro, URL opcional) o Dispositivo.
 - Mover, escalar, girar e inclinar en 3D. Sombra y esquinas redondeadas.
+- Centrado es lo que se ve centrado: cuenta el Centro visible, no el eje de giro. Cambiar ángulo, tamaño o Marco no vuelve a centrar.
+- Al arrastrar, la Escena se pega al centro de la Composición o al de otra Escena a 8 px de pantalla, y una Guía lo señala. Con Cmd o Ctrl no se pega. Con Mayús se mueve el Conjunto.
+- Las flechas se detienen en los centros que cruzan; los deslizadores solo muestran la Guía.
+- Botones para centrar la Escena en cada eje, o el Conjunto en ambos; indican si ya está centrado.
 - Notch y Dynamic Island: franja superior del color del sitio y Captura debajo; en iPhone, con hora y batería.
 
 ## Dispositivos

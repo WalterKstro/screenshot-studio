@@ -13,7 +13,10 @@ export type ViewportId = keyof typeof viewports
 export const viewportIds = Object.keys(viewports) as [ViewportId, ...ViewportId[]]
 
 type Box = { x: number, y: number, width: number, height: number }
+/** Rectángulo redondeado */
+type Part = Box & { radius: number }
 
+// `body` es el contorno del Dispositivo: sin él, uno que no es rectangular no se podría centrar al inclinarlo
 export const devices = {
   'macbook-pro-14': {
     name: 'MacBook Pro 14"', short: 'MacBook',
@@ -21,6 +24,7 @@ export const devices = {
     visible: { x: 9, y: 245, width: 3806, height: 2296 },
     screen: { x: 400, y: 300, width: 3024, height: 1964 },
     radius: [24, 24, 0, 0], strip: 37, status: false,
+    body: [{ x: 345, y: 245, width: 3134, height: 2200, radius: 84 }, { x: 9, y: 2385, width: 3806, height: 156, radius: 70 }],
   },
   'imac-24': {
     name: 'iMac 24"', short: 'iMac',
@@ -28,6 +32,7 @@ export const devices = {
     visible: { x: 82, y: 1481, width: 4716, height: 3977 },
     screen: { x: 200, y: 1600, width: 4480, height: 2520 },
     radius: [0, 0, 0, 0], strip: 0, status: false,
+    body: [{ x: 82, y: 1481, width: 4716, height: 3232, radius: 90 }, { x: 1882, y: 4700, width: 1119, height: 758, radius: 0 }],
   },
   'ipad-pro-11': {
     name: 'iPad Pro 11"', short: 'iPad',
@@ -35,6 +40,7 @@ export const devices = {
     visible: { x: 5, y: 5, width: 2606, height: 1855 },
     screen: { x: 100, y: 100, width: 2420, height: 1668 },
     radius: [40, 40, 40, 40], strip: 24, status: true,
+    body: [{ x: 5, y: 5, width: 2606, height: 1855, radius: 170 }],
   },
   'iphone-18-pro': {
     name: 'iPhone 18 Pro', short: 'iPhone',
@@ -42,10 +48,11 @@ export const devices = {
     visible: { x: 44, y: 53, width: 1319, height: 2716 },
     screen: { x: 100, y: 100, width: 1206, height: 2622 },
     radius: [150, 150, 150, 150], strip: 62, status: true,
+    body: [{ x: 44, y: 53, width: 1319, height: 2716, radius: 226 }],
   },
 } as const satisfies Partial<Record<ViewportId, {
   name: string, short: string, file: { width: number, height: number }, visible: Box, screen: Box,
-  radius: readonly number[], strip: number, status: boolean
+  radius: readonly number[], strip: number, status: boolean, body: readonly Part[]
 }>>
 
 export type DeviceId = keyof typeof devices
@@ -61,16 +68,17 @@ export const BROWSER_BAR = 44
 
 export const viewportOf = (frame: Frame): ViewportId => (frame.type === 'device' ? frame.device : 'desktop')
 
-/** Tamaño exterior y hueco de la pantalla, medidos desde la esquina del Marco. */
+/** Tamaño exterior, contorno y hueco de la pantalla, medidos desde la esquina del Marco. */
 export function frameGeometry(frame: Frame) {
   if (frame.type === 'device') {
-    const { visible, screen, radius, strip } = devices[frame.device]
+    const { visible, screen, radius, strip, body } = devices[frame.device]
     return {
       width: visible.width,
       height: visible.height,
       screen: { x: screen.x - visible.x, y: screen.y - visible.y, width: screen.width, height: screen.height },
       radius: radius as readonly number[],
       strip: strip * viewports[frame.device].density,
+      body: body.map((p): Part => ({ ...p, x: p.x - visible.x, y: p.y - visible.y })),
     }
   }
   const { width, height } = viewports.desktop
@@ -82,5 +90,6 @@ export function frameGeometry(frame: Frame) {
     screen: { x: 0, y: bar, width, height },
     radius: bar ? [0, 0, r, r] : [r, r, r, r],
     strip: 0,
+    body: [{ x: 0, y: 0, width, height: height + bar, radius: r }],
   }
 }
