@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { backgroundStyle, gradients, patterns, SIZE_LIMITS, sizes, solids, type Background, type Pattern } from '~~/shared/composition'
+import { backgroundStyle, gradients, keepBackground, newGradient, patterns, REACH_LIMITS, reshapeGradient, SIZE_LIMITS, sizes, solids, type Gradient, type GradientShape, type Pattern } from '~~/shared/composition'
 
 const { background, keptBackgrounds: kept, size, palette, setBackground, setSize } = useStudio()
 
@@ -16,19 +16,30 @@ const type = computed({
   get: () => (choosingImage.value ? 'image' : background.value.type),
   set: (next) => {
     const now = background.value
-    kept.value[now.type] = now
+    keepBackground(kept.value, now)
     choosingImage.value = next === 'image' && !kept.value.image
     if (choosingImage.value) return
     const color = now.type === 'solid' || now.type === 'texture' ? now.color : now.type === 'gradient' ? now.from : solids[0]!
     setBackground(kept.value[next] ?? {
       solid: { type: 'solid', color } as const,
-      gradient: { type: 'gradient', from: gradients[0]![0], to: gradients[0]![1], angle: 135 } as const,
+      gradient: newGradient('linear', ...gradients[0]!),
       texture: { type: 'texture', pattern: 'dots', color } as const,
       transparent: { type: 'transparent' } as const,
       image: now,
     }[next])
   },
 })
+
+const shape = computed({
+  get: () => (background.value.type === 'gradient' ? background.value.shape : 'linear'),
+  set: (next: GradientShape) => {
+    const now = background.value
+    if (now.type !== 'gradient') return
+    keepBackground(kept.value, now)
+    setBackground(reshapeGradient(now, next, kept.value))
+  },
+})
+function invert(b: Gradient) { [b.from, b.to] = [b.to, b.from] }
 
 const u = (n: number) => `${n * 0.5}px`
 const patternList = Object.entries(patterns) as [Pattern, string][]
@@ -81,14 +92,21 @@ function setSide(side: 'width' | 'height', event: Event) {
       </template>
 
       <template v-else-if="background.type === 'gradient'">
+        <ChoiceField v-model="shape" label="Forma del degradado" hide-label :options="[{ value: 'linear', name: 'Lineal' }, { value: 'radial', name: 'Radial' }]" />
         <div class="grid grid-cols-2 gap-3">
           <ColorField v-model="background.from" label="Desde" />
           <ColorField v-model="background.to" label="Hasta" />
         </div>
-        <RangeField v-model="background.angle" label="Dirección" :min="0" :max="360" unit="°" />
+        <button type="button" class="button button-small w-full" @click="invert(background)">Invertir colores</button>
+        <RangeField v-if="background.shape === 'linear'" v-model="background.angle" label="Dirección" :min="0" :max="360" unit="°" />
+        <template v-else>
+          <RangeField v-model="background.focusX" label="Foco horizontal" :min="0" :max="100" unit="%" />
+          <RangeField v-model="background.focusY" label="Foco vertical" :min="0" :max="100" unit="%" />
+          <RangeField v-model="background.reach" label="Alcance" :min="REACH_LIMITS.min" :max="REACH_LIMITS.max" unit="%" />
+        </template>
         <div class="grid grid-cols-8 gap-1.5">
           <button
-            v-for="[from, to] in gradients" :key="from" type="button" class="swatch aspect-square" :style="{ background: `linear-gradient(135deg, ${from}, ${to})` }"
+            v-for="[from, to] in gradients" :key="from" type="button" class="swatch aspect-square" :style="backgroundStyle(newGradient(background.shape, from, to), u)"
             :aria-label="`Degradado de ${from} a ${to}`" :aria-pressed="background.from === from && background.to === to" @click="background.from = from; background.to = to"
           />
         </div>

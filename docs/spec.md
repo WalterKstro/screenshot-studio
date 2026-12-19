@@ -43,6 +43,10 @@ Estilos realista y genérico. Medidas tomadas de los archivos realistas.
 ## Fondos
 Sólido, degradado, textura, imagen del usuario, transparente. Colores sugeridos desde la Captura.
 
+- Degradado: dos colores, lineal o radial, con botón para invertirlos. El lineal tiene dirección; el radial es siempre un círculo, con Foco y Alcance.
+- El Foco se guarda en proporción al Tamaño. Con Alcance de 100 %, el segundo color llega justo a la esquina más lejana.
+- Cambiar de forma conserva los colores. Mientras el editor siga abierto, también se recuerda el último ajuste de cada forma; solo se guarda la que está en uso.
+
 ## Exportación
 PNG, JPG, WebP. 16:9, 4:3, 1:1 o personalizado. 1x o 2x. JPG no admite fondo transparente.
 

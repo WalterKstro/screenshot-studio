@@ -44,6 +44,18 @@ _Avoid_: Mockup, equipo, pantalla
 Lo que se ve detrás de las Escenas: sólido, degradado, textura, imagen del usuario o transparente.
 _Avoid_: Canvas, lienzo
 
+**Degradado** (`Gradient`):
+Un Fondo que pasa de un color a otro. Es lineal, si avanza en una dirección, o radial, si se abre en círculos desde su Foco.
+_Avoid_: Gradiente, difuminado
+
+**Foco** (`focus`):
+El punto de la Composición desde el que se abre un Degradado radial.
+_Avoid_: Centro, origen
+
+**Alcance** (`reach`):
+Hasta dónde se abre un Degradado radial desde su Foco. Completo, llega a la esquina más lejana.
+_Avoid_: Radio, tamaño
+
 **Plantilla** (`Template`):
 Un arreglo ya resuelto que define Marcos, posiciones, ángulos, sombras, Fondo y Tamaño, sin Capturas. Se elige al empezar una Composición y se puede cambiar después por otra. Puede ser incluida o creada por el usuario a partir de una Composición, y ambas se pueden editar.
 _Avoid_: Preset, tema, layout

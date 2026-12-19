@@ -24,7 +24,7 @@ const device = (id: DeviceId): Frame => ({ type: 'device', device: id, style: 'r
 export const includedTemplates: StoredTemplate[] = [
   { id: 'laptop', name: 'Laptop', template: {
     size,
-    background: { type: 'gradient', from: '#f7b267', to: '#c8456b', angle: 135 },
+    background: { type: 'gradient', shape: 'linear', from: '#f7b267', to: '#c8456b', angle: 135 },
     scenes: [{ frame: device('macbook-pro-14'), x: 800, y: 450, scale: 1.05, rotate: flat, shadow: 50 }],
   } },
   { id: 'laptop-phone', name: 'Laptop y teléfono', template: {
@@ -37,7 +37,7 @@ export const includedTemplates: StoredTemplate[] = [
   } },
   { id: 'all-screens', name: 'Todas las pantallas', template: {
     size,
-    background: { type: 'gradient', from: '#d9c8f0', to: '#7c6bb8', angle: 160 },
+    background: { type: 'gradient', shape: 'linear', from: '#d9c8f0', to: '#7c6bb8', angle: 160 },
     scenes: [
       { frame: device('macbook-pro-14'), x: 800, y: 400, scale: 0.95, rotate: flat, shadow: 50 },
       { frame: device('ipad-pro-11'), x: 355, y: 610, scale: 0.55, rotate: flat, shadow: 50 },
@@ -46,12 +46,12 @@ export const includedTemplates: StoredTemplate[] = [
   } },
   { id: 'laptop-angle', name: 'Laptop en ángulo', template: {
     size,
-    background: { type: 'gradient', from: '#4b5a78', to: '#151a26', angle: 135 },
+    background: { type: 'gradient', shape: 'linear', from: '#4b5a78', to: '#151a26', angle: 135 },
     scenes: [{ frame: device('macbook-pro-14'), x: 750, y: 444, scale: 1.1, rotate: { x: 8, y: -20, z: 2 }, shadow: 60 }],
   } },
   { id: 'phone-angle', name: 'Teléfono en ángulo', template: {
     size,
-    background: { type: 'gradient', from: '#4f46e5', to: '#db2777', angle: 135 },
+    background: { type: 'gradient', shape: 'linear', from: '#4f46e5', to: '#db2777', angle: 135 },
     scenes: [{ frame: device('iphone-18-pro'), x: 798, y: 429, scale: 1.1, rotate: { x: 14, y: -22, z: 10 }, shadow: 60 }],
   } },
   { id: 'browser', name: 'Navegador', template: {

@@ -1,4 +1,4 @@
-import { defaultFrame, gradients, sceneWidth, sizes, type Background, type Capture, type Composition, type CompositionDocument, type DraftScene, type Format } from '~~/shared/composition'
+import { defaultFrame, gradients, keepBackground, newGradient, sceneWidth, sizes, type Background, type Capture, type Composition, type CompositionDocument, type DraftScene, type Format, type KeptBackgrounds } from '~~/shared/composition'
 import { viewportOf, type DeviceId, type Frame } from '~~/shared/frames'
 import { placeContents, type Content, type Template } from '~~/shared/templates'
 import { displayUrl, normalizeUrl } from '~~/shared/url'
@@ -21,7 +21,7 @@ type Before = {
   url: string
   size: Composition['size']
   background: Background
-  keptBackgrounds: Partial<Record<Background['type'], Background>>
+  keptBackgrounds: KeptBackgrounds
   scenes: StudioScene[]
   selected: number
   spare: Content[]
@@ -40,10 +40,10 @@ const SPOTS = [{ x: 0.82, y: 0.62, scale: 0.72 }, { x: 0.17, y: 0.66, scale: 0.6
 const COMPANIONS: DeviceId[] = ['iphone-18-pro', 'ipad-pro-11', 'macbook-pro-14']
 
 const defaultSize = (): Composition['size'] => ({ width: sizes[0]!.width, height: sizes[0]!.height })
-const defaultBackground = (): Background => ({ type: 'gradient', from: gradients[0]![0], to: gradients[0]![1], angle: 135 })
+const defaultBackground = (): Background => newGradient('linear', ...gradients[0]!)
 
-const copyBackgrounds = (kept: Before['keptBackgrounds']): Before['keptBackgrounds'] =>
-  Object.fromEntries(Object.entries(kept).map(([type, b]) => [type, { ...b }]))
+const copyBackgrounds = (kept: KeptBackgrounds): KeptBackgrounds =>
+  Object.fromEntries(Object.entries(kept).map(([key, b]) => [key, { ...b }]))
 
 /** Estado de la Composición en curso. Lo guarda useSaving. */
 export function useStudio() {
@@ -54,8 +54,8 @@ export function useStudio() {
   const url = useState('url', () => '')
   const size = useState<Composition['size']>('size', defaultSize)
   const background = useState<Background>('background', defaultBackground)
-  /** Último Fondo de cada tipo: al cambiar de tipo y volver, se recupera */
-  const keptBackgrounds = useState<Partial<Record<Background['type'], Background>>>('kept', () => ({}))
+  /** Al cambiar de tipo de Fondo, o de forma del Degradado, y volver, se recupera */
+  const keptBackgrounds = useState<KeptBackgrounds>('kept', () => ({}))
   const scenes = useState<StudioScene[]>('scenes', () => [])
   const selected = useState('selected', () => 0)
   const format = useState<Format>('format', () => 'png')
@@ -198,7 +198,7 @@ export function useStudio() {
       spare: spare.value,
       wasJpeg: format.value === 'jpeg' && template.background.type === 'transparent',
     })
-    keptBackgrounds.value[now.type] = { ...now }
+    keepBackground(keptBackgrounds.value, now)
     setBackground({ ...template.background })
     size.value = { ...template.size }
     spare.value = next.spare

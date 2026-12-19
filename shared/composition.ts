@@ -11,9 +11,19 @@ export const patterns = { dots: 'Puntos', grid: 'Cuadrícula', lines: 'Líneas',
 export type Pattern = keyof typeof patterns
 const patternIds = Object.keys(patterns) as [Pattern, ...Pattern[]]
 
-export const backgroundSchema = z.discriminatedUnion('type', [
+const percent = z.number().min(0).max(100)
+export const REACH_LIMITS = { min: 10, max: 150 }
+const gradientColors = { type: z.literal('gradient'), from: hex, to: hex }
+const gradientSchema = z.union([
+  // Lo guardado antes de que hubiera radiales no dice su forma
+  z.object({ ...gradientColors, shape: z.literal('linear').default('linear'), angle: z.number().min(0).max(360) }),
+  // El Foco va en porcentaje de la Composición: conserva su lugar relativo al cambiar el Tamaño
+  z.object({ ...gradientColors, shape: z.literal('radial'), focusX: percent, focusY: percent, reach: z.number().min(REACH_LIMITS.min).max(REACH_LIMITS.max) }),
+])
+
+export const backgroundSchema = z.union([
+  gradientSchema,
   z.object({ type: z.literal('solid'), color: hex }),
-  z.object({ type: z.literal('gradient'), from: hex, to: hex, angle: z.number().min(0).max(360) }),
   z.object({ type: z.literal('texture'), pattern: z.enum(patternIds), color: hex }),
   z.object({ type: z.literal('image'), id: imageId }),
   z.object({ type: z.literal('transparent') }),
@@ -90,6 +100,10 @@ export type CompositionDocument = z.infer<typeof documentSchema>
 /** Una Composición guardada, como aparece en recientes */
 export type SavedComposition = { id: string, updatedAt: number, document: CompositionDocument }
 export type Background = z.infer<typeof backgroundSchema>
+export type Gradient = z.infer<typeof gradientSchema>
+export type GradientShape = Gradient['shape']
+/** Último Fondo de cada tipo, y último Degradado de cada forma */
+export type KeptBackgrounds = Partial<Record<Background['type'] | GradientShape, Background>>
 export type Composition = z.infer<typeof compositionSchema>
 export type Scene = Composition['scenes'][number]
 export type Rotation = Scene['rotate']
@@ -116,6 +130,24 @@ export const angles: { name: string, rotate: Rotation }[] = [
   { name: 'Recostado', rotate: { x: 38, y: 0, z: -18 } },
 ]
 
+export function newGradient(shape: GradientShape, from: string, to: string): Gradient {
+  return shape === 'linear'
+    ? { type: 'gradient', shape, from, to, angle: 135 }
+    : { type: 'gradient', shape, from, to, focusX: 50, focusY: 50, reach: 100 }
+}
+
+/** Recuerda un Fondo por su tipo y, si es un Degradado, también por su forma. */
+export function keepBackground(kept: KeptBackgrounds, b: Background) {
+  kept[b.type] = { ...b }
+  if (b.type === 'gradient') kept[b.shape] = { ...b }
+}
+
+/** El mismo Degradado con otra forma: conserva los colores y recupera el último ajuste de esa forma. */
+export function reshapeGradient({ from, to }: Gradient, shape: GradientShape, kept: KeptBackgrounds): Gradient {
+  const before = kept[shape]
+  return before?.type === 'gradient' ? { ...before, from, to } : newGradient(shape, from, to)
+}
+
 /** Luminosidad percibida, de 0 a 1. */
 export function lightness(color: string) {
   const [r, g, b] = [1, 3, 5].map(i => Number.parseInt(color.slice(i, i + 2), 16) / 255)
@@ -135,7 +167,11 @@ export function sceneWidth(scene: Pick<DraftScene, 'frame' | 'scale'>, size: Com
 export function backgroundStyle(b: Background, u: (n: number) => string): Record<string, string> {
   switch (b.type) {
     case 'solid': return { background: b.color }
-    case 'gradient': return { background: `linear-gradient(${b.angle}deg, ${b.from}, ${b.to})` }
+    case 'gradient': return {
+      background: b.shape === 'linear'
+        ? `linear-gradient(${b.angle}deg, ${b.from}, ${b.to})`
+        : `radial-gradient(circle farthest-corner at ${b.focusX}% ${b.focusY}%, ${b.from}, ${b.to} ${b.reach}%)`,
+    }
     case 'image':
     case 'transparent': return {}
   }

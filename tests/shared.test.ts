@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowFrames, compositionName, compositionSchema, defaultFrame, documentSchema, exportSchema, gradients, sceneWidth, solids, type Background, type Composition } from '../shared/composition'
+import { allowFrames, backgroundSchema, backgroundStyle, compositionName, compositionSchema, defaultFrame, documentSchema, exportSchema, gradients, keepBackground, newGradient, reshapeGradient, sceneWidth, solids, type Background, type Composition, type KeptBackgrounds } from '../shared/composition'
 import { deviceIds, devices, frameGeometry, viewportOf, viewports, type Frame } from '../shared/frames'
 import { normalizeUrl } from '../shared/url'
 import { documentExample } from './example'
@@ -16,7 +16,7 @@ const frames: Frame[] = [defaultFrame('none'), defaultFrame('browser'), ...devic
 describe('composición', () => {
   it('acepta cada tipo de fondo y de marco', () => {
     const backgrounds: Background[] = [
-      { type: 'solid', color: solids[0]! }, { type: 'gradient', from: gradients[0]![0], to: gradients[0]![1], angle: 90 },
+      { type: 'solid', color: solids[0]! }, newGradient('linear', ...gradients[0]!), newGradient('radial', ...gradients[0]!),
       { type: 'texture', pattern: 'grain', color: '#ffffff' }, { type: 'image', id }, { type: 'transparent' },
     ]
     for (const b of backgrounds) expect(ok(compose(b))).toBe(true)
@@ -39,6 +39,43 @@ describe('composición', () => {
     expect(allowed('jpeg', { type: 'transparent' })).toBe(false)
     expect(allowed('webp', { type: 'transparent' })).toBe(true)
     expect(allowed('jpeg', { type: 'solid', color: '#ffffff' })).toBe(true)
+  })
+})
+
+describe('degradado', () => {
+  const css = (b: Background) => backgroundStyle(b, n => `${n}px`).background
+  const radial = { ...newGradient('radial', '#ffffff', '#000000'), focusX: 20, focusY: 80, reach: 60 }
+
+  it('lo guardado antes de que hubiera radiales se abre como lineal', () => {
+    const old = { type: 'gradient', from: '#ffffff', to: '#000000', angle: 90 }
+    expect(backgroundSchema.parse(old)).toEqual({ ...old, shape: 'linear' })
+  })
+  it('un radial conserva su Foco y su Alcance al validarse', () => expect(backgroundSchema.parse(radial)).toEqual(radial))
+  it('rechaza un Foco fuera de la Composición y un Alcance fuera de rango', () => {
+    for (const wrong of [{ focusX: -1 }, { focusX: 101 }, { focusY: -1 }, { focusY: 101 }, { reach: 9 }, { reach: 151 }, { from: 'red' }, { shape: 'conic' }]) {
+      expect(backgroundSchema.safeParse({ ...radial, ...wrong }).success).toBe(false)
+    }
+  })
+  it('el lineal se dibuja en su dirección', () =>
+    expect(css({ ...newGradient('linear', '#ffffff', '#000000'), angle: 90 })).toBe('linear-gradient(90deg, #ffffff, #000000)'))
+  it('el radial es un círculo desde su Foco, y el Alcance se mide hasta la esquina más lejana', () =>
+    expect(css(radial)).toBe('radial-gradient(circle farthest-corner at 20% 80%, #ffffff, #000000 60%)'))
+
+  it('cambiar de forma conserva los colores', () =>
+    expect(reshapeGradient(radial, 'linear', {})).toEqual(newGradient('linear', '#ffffff', '#000000')))
+  it('al volver a una forma se recupera su ajuste, con los colores de ahora', () => {
+    const kept: KeptBackgrounds = {}
+    keepBackground(kept, radial)
+    const linear = { ...reshapeGradient(radial, 'linear', kept), from: '#ff0000' }
+    expect(reshapeGradient(linear, 'radial', kept)).toEqual({ ...radial, from: '#ff0000' })
+  })
+  it('lo recordado no cambia al seguir retocando el Fondo', () => {
+    const kept: KeptBackgrounds = {}
+    const now = { ...radial }
+    keepBackground(kept, now)
+    now.reach = 150
+    expect(kept.gradient).toEqual(radial)
+    expect(kept.radial).toEqual(radial)
   })
 })
 
