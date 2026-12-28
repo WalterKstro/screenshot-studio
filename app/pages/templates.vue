@@ -38,7 +38,7 @@ async function capture() {
   for (const viewport of viewports.value) {
     if (!here) return
     if (captures.value[viewport]) continue
-    try { captures.value[viewport] = await requestCapture({ url, viewport, scroll: 0, wait: 0 }) }
+    try { captures.value[viewport] = await requestCapture({ url, viewport, scroll: 0, wait: 0, hidden: [] }) }
     catch (e) {
       if (here) error.value = explainError(e)
       return

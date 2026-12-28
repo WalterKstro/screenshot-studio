@@ -12,12 +12,14 @@ export type StudioScene = Omit<DraftScene, 'capture'> & {
   upload: Capture | null
   scroll: number
   wait: number
+  /** Elementos ocultos */
+  hidden: string[]
   status: 'capturing' | 'ready' | 'error'
   error: string
 }
 
-/** La Composición como estaba antes de cambiar de Plantilla */
-type Before = {
+/** La Composición en un momento del Historial */
+export type StudioSnapshot = {
   url: string
   size: Composition['size']
   background: Background
@@ -25,8 +27,7 @@ type Before = {
   scenes: StudioScene[]
   selected: number
   spare: Content[]
-  /** El Fondo transparente de la Plantilla obligó a dejar el JPG */
-  wasJpeg: boolean
+  takes: number
 }
 
 const MAX_SCENES = 3
@@ -41,9 +42,6 @@ const COMPANIONS: DeviceId[] = ['iphone-18-pro', 'ipad-pro-11', 'macbook-pro-14'
 
 const defaultSize = (): Composition['size'] => ({ width: sizes[0]!.width, height: sizes[0]!.height })
 const defaultBackground = (): Background => newGradient('linear', ...gradients[0]!)
-
-const copyBackgrounds = (kept: KeptBackgrounds): KeptBackgrounds =>
-  Object.fromEntries(Object.entries(kept).map(([key, b]) => [key, { ...b }]))
 
 /** Estado de la Composición en curso. Lo guarda useSaving. */
 export function useStudio() {
@@ -65,8 +63,11 @@ export function useStudio() {
 
   /** Lo que mostraban las Escenas que desaparecieron al cambiar de Plantilla */
   const spare = useState<Content[]>('spare', () => [])
-  const befores = useState<Before[]>('befores', () => [])
-  /** Cambia con cada Plantilla aplicada o deshecha: los paneles con estado propio empiezan de cero */
+  /** Veces que se pidió capturar de nuevo: distingue una Captura repetida de la anterior */
+  const takes = useState('takes', () => 0)
+  /** Cambia al empezar o abrir una Composición: el Historial empieza de cero */
+  const session = useState('session', () => 0)
+  /** Cambia con cada Plantilla aplicada y al deshacer o rehacer: los paneles con estado propio empiezan de cero */
   const arrangement = useState('arrangement', () => 0)
 
   const scene = computed(() => scenes.value[selected.value])
@@ -79,7 +80,7 @@ export function useStudio() {
   /** Lo que hay que pedir para una Escena; null si usa una imagen propia. */
   const wanted = (s: Omit<StudioScene, 'id' | 'status' | 'error'>): CaptureRequest | null => (s.source === 'upload'
     ? null
-    : { url: s.source === 'own' ? s.ownUrl : url.value, viewport: viewportOf(s.frame), scroll: s.scroll, wait: s.wait })
+    : { url: s.source === 'own' ? s.ownUrl : url.value, viewport: viewportOf(s.frame), scroll: s.scroll, wait: s.wait, hidden: s.hidden })
 
   async function load(s: StudioScene) {
     s.error = ''
@@ -123,7 +124,8 @@ export function useStudio() {
     scale.value = 2
     exportError.value = ''
     spare.value = []
-    befores.value = []
+    takes.value = 0
+    session.value++
   }
 
   function toDocument(): CompositionDocument {
@@ -169,8 +171,8 @@ export function useStudio() {
 
   /** Las Escenas que tendría esta Composición con otra Plantilla, y lo que se quedaría sin sitio. */
   function arrange(template: Template) {
-    const current = scenes.value.map(({ source, ownUrl, upload, scroll, wait, capture, frame }): Content =>
-      ({ source, ownUrl, upload, scroll, wait, capture, screen: viewportOf(frame) }))
+    const current = scenes.value.map(({ source, ownUrl, upload, scroll, wait, hidden, capture, frame }): Content =>
+      ({ source, ownUrl, upload, scroll, wait, hidden, capture, screen: viewportOf(frame) }))
     const placed = placeContents(template.scenes.map(s => viewportOf(s.frame)), url.value, current, spare.value)
     return {
       spare: placed.spare,
@@ -187,17 +189,6 @@ export function useStudio() {
   function applyTemplate(template: Template) {
     const next = arrange(template)
     const now = background.value
-    befores.value.push({
-      url: url.value,
-      size: size.value,
-      // Copias: el panel de Fondo modifica los colores en el mismo objeto
-      background: { ...now },
-      keptBackgrounds: copyBackgrounds(keptBackgrounds.value),
-      scenes: scenes.value,
-      selected: selected.value,
-      spare: spare.value,
-      wasJpeg: format.value === 'jpeg' && template.background.type === 'transparent',
-    })
     keepBackground(keptBackgrounds.value, now)
     setBackground({ ...template.background })
     size.value = { ...template.size }
@@ -208,19 +199,39 @@ export function useStudio() {
     arrangement.value++
   }
 
-  /** Vuelve a como estaba todo antes del último cambio de Plantilla. */
-  function undoTemplate() {
-    const before = befores.value.pop()
-    if (!before) return
-    url.value = before.url
-    size.value = before.size
-    keptBackgrounds.value = before.keptBackgrounds
-    setBackground(before.background)
-    if (before.wasJpeg) format.value = 'jpeg'
-    spare.value = before.spare
-    scenes.value = before.scenes
-    selected.value = before.selected
+  /** Una copia de todo lo que el Historial puede devolver. */
+  const snapshot = (): StudioSnapshot => JSON.parse(JSON.stringify({
+    url: url.value,
+    size: size.value,
+    background: background.value,
+    keptBackgrounds: keptBackgrounds.value,
+    scenes: scenes.value,
+    selected: selected.value,
+    spare: spare.value,
+    takes: takes.value,
+  }))
+
+  /** Deja todo como en ese momento. Con `stale`, las Capturas son tan viejas que pueden ya no existir. */
+  function putBack(saved: StudioSnapshot, stale: boolean) {
+    const now = structuredClone(saved)
+    const shown = new Set(scenes.value.map(s => s.capture?.id))
+    latest.clear()
+    url.value = now.url
+    size.value = now.size
+    keptBackgrounds.value = now.keptBackgrounds
+    setBackground(now.background)
+    spare.value = now.spare
+    takes.value = now.takes
+    scenes.value = now.scenes
+    selected.value = Math.min(now.selected, now.scenes.length - 1)
     arrangement.value++
+    for (const s of scenes.value) {
+      const body = wanted(s)
+      // Una que falló se queda como estaba: reintentar es decisión de la persona
+      if (s.status === 'capturing' || (stale && body && !shown.has(s.capture?.id))) load(s)
+      // Lo que se vuelva a pedir igual es esta Captura, no otra más nueva
+      else if (body && s.capture) rememberCapture(body, s.capture)
+    }
   }
 
   const newContent = (image: Capture | null) => ({
@@ -232,6 +243,7 @@ export function useStudio() {
     upload: image,
     scroll: 0,
     wait: 0,
+    hidden: [],
     status: 'capturing' as const,
     error: '',
   })
@@ -270,26 +282,52 @@ export function useStudio() {
 
   /** Captura otra vez la dirección principal, que puede haber cambiado. */
   function start(site: string) {
+    // Lo oculto en un sitio no sirve en otro
+    if (site !== url.value) for (const s of scenes.value) if (s.source === 'main') s.hidden = []
     url.value = site
+    takes.value++
     exportError.value = ''
     forgetCaptures(site)
     // Si ninguna Escena muestra el sitio principal, pasa a mostrarlo la seleccionada
-    if (!scenes.value.some(s => s.source === 'main')) useMainUrl(scene.value!)
+    if (!scenes.value.some(s => s.source === 'main')) setSource(scene.value!, 'main')
     else for (const s of scenes.value) if (s.source === 'main') load(s)
   }
 
   function setOwnUrl(s: StudioScene, input: string) {
     const normalized = normalizeUrl(input)
     if (!normalized) return false
+    if (s.source !== 'own' || s.ownUrl !== normalized) s.hidden = []
     s.ownUrl = normalized
     s.source = 'own'
+    takes.value++
     forgetCaptures(normalized)
     load(s)
     return true
   }
 
-  function useMainUrl(s: StudioScene) {
-    s.source = 'main'
+  function setSource(s: StudioScene, source: StudioScene['source']) {
+    if (s.source !== source) s.hidden = []
+    s.source = source
+    load(s)
+  }
+
+  /** Oculta lo que hay en un punto de la Captura, en píxeles CSS. Si no se puede, lanza un Error con el mensaje para la persona. */
+  async function hideAt(s: StudioScene, point: { x: number, y: number }) {
+    const body = wanted(s)
+    if (!body) return
+    const { capture, selector } = await requestHiding(body, point)
+    // Mientras tanto pudo cambiar el sitio, el Marco o la Escena entera
+    const current = scenes.value.find(other => other.id === s.id)
+    const now = current && wanted(current)
+    if (!now || captureKey(now) !== captureKey(body)) return
+    current.hidden = [...body.hidden, selector]
+    rememberCapture(wanted(current)!, capture)
+    current.capture = capture
+    current.status = 'ready'
+  }
+
+  function showHidden(s: StudioScene) {
+    s.hidden = []
     load(s)
   }
 
@@ -345,7 +383,7 @@ export function useStudio() {
   }
 
   return {
-    id, saving, realisticFrames, url, size, background, keptBackgrounds, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, MAX_SCENES, befores, arrangement,
-    reset, toDocument, restore, start, startFrom, wanted, arrange, applyTemplate, undoTemplate, load, addScene, removeScene, bringToFront, setOwnUrl, useMainUrl, setFrame, setSize, setBackground, upload, download,
+    id, saving, realisticFrames, url, size, background, keptBackgrounds, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, MAX_SCENES, arrangement, takes, session,
+    reset, toDocument, restore, start, startFrom, wanted, arrange, applyTemplate, snapshot, putBack, load, addScene, removeScene, bringToFront, setOwnUrl, setSource, hideAt, showHidden, setFrame, setSize, setBackground, upload, download,
   }
 }

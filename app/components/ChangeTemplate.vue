@@ -6,14 +6,12 @@ const emit = defineEmits<{ applied: [name: string] }>()
 const { arrange, wanted, applyTemplate } = useStudio()
 
 const dialog = useTemplateRef('dialog')
-const opener = useTemplateRef('opener')
 const opened = ref(false)
 const templates = ref<ListedTemplate[]>([])
 const loading = ref(false)
 const listError = ref('')
 const error = ref('')
 const captures = ref<Record<string, Capture>>({})
-defineExpose({ focus: () => opener.value?.focus() })
 
 const arranged = computed(() => new Map(opened.value ? templates.value.map(t => [t.id, arrange(t.template).scenes]) : []))
 // Cada Captura que falta, una sola vez y primero las que llenan más Plantillas
@@ -88,7 +86,7 @@ function choose(t: ListedTemplate) {
 
 <template>
   <div>
-    <button ref="opener" type="button" class="button button-small w-full" @click="open">Cambiar plantilla</button>
+    <button type="button" class="button button-small w-full" @click="open">Cambiar plantilla</button>
 
     <dialog ref="dialog" aria-labelledby="change-template-title" class="dialog h-[calc(100dvh-4rem)] max-h-none w-[min(66rem,calc(100vw-3rem))] flex-col p-0 open:flex" @close="closed">
       <header class="flex items-start justify-between gap-6 border-b border-line px-6 py-4">

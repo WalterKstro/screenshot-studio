@@ -3,7 +3,7 @@ import type { Axis } from '~~/shared/centering'
 import { angles, defaultFrame, type Capture } from '~~/shared/composition'
 import { deviceIds, devices, type DeviceId, type Frame } from '~~/shared/frames'
 
-const { scenes, selected, scene, size, MAX_SCENES, addScene, removeScene, bringToFront, load, setFrame, setOwnUrl, realisticFrames, url } = useStudio()
+const { scenes, selected, scene, size, MAX_SCENES, addScene, removeScene, bringToFront, load, setFrame, setOwnUrl, setSource, realisticFrames, url } = useStudio()
 const { isCentered, center, flash } = useCentering()
 const centerOptions: { axis: Axis, name: string, label: string }[] = [
   { axis: 'x', name: 'Horizontal', label: 'Centrar horizontal' },
@@ -31,7 +31,7 @@ const sameAngle = (a: typeof angles[number]) => JSON.stringify(a.rotate) === JSO
 const picked = ref<StudioScene['source'] | null>(null)
 const ownUrl = ref('')
 const invalid = ref(false)
-watch(() => [scene.value?.id, scene.value?.source], () => {
+watch(() => [scene.value?.id, scene.value?.source, scene.value?.ownUrl], () => {
   picked.value = null
   ownUrl.value = scene.value?.ownUrl ?? ''
   invalid.value = false
@@ -43,8 +43,7 @@ const source = computed({
     const s = scene.value!
     picked.value = next
     if (next === s.source || (next === 'own' && !s.ownUrl) || (next === 'upload' && !s.upload)) return
-    s.source = next
-    load(s)
+    setSource(s, next)
   },
 })
 
@@ -52,8 +51,7 @@ function submitUrl() { invalid.value = !setOwnUrl(scene.value!, ownUrl.value) }
 function uploaded(capture: Capture) {
   const s = scene.value!
   s.upload = capture
-  s.source = 'upload'
-  load(s)
+  setSource(s, 'upload')
 }
 </script>
 
@@ -170,6 +168,8 @@ function uploaded(capture: Capture) {
           </label>
         </div>
         <p class="text-sm text-dim">Para capturar otra parte de la página, o darle más tiempo a cargar.</p>
+        <p v-if="scene.capture?.incomplete" role="status" class="text-sm">Al sitio le faltaban imágenes por cargar. Si se nota, aumenta la espera o vuelve a capturar.</p>
+        <HideElement />
       </template>
     </section>
   </div>

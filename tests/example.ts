@@ -29,6 +29,7 @@ export function documentExample(): CompositionDocument {
       upload: { id: IMAGES.upload, topColor: '#000000', palette: [] },
       scroll: 0,
       wait: 0,
+      hidden: [],
     }],
   }
 }

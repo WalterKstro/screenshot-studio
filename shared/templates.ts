@@ -79,7 +79,7 @@ export function toTemplate({ size, background, scenes }: CompositionDocument): T
 }
 
 /** Lo que muestra una Escena y en qué pantalla, sin cómo está colocada. */
-export type Content = Pick<CompositionDocument['scenes'][number], 'source' | 'ownUrl' | 'upload' | 'scroll' | 'wait' | 'capture'> & { screen: ViewportId }
+export type Content = Pick<CompositionDocument['scenes'][number], 'source' | 'ownUrl' | 'upload' | 'scroll' | 'wait' | 'hidden' | 'capture'> & { screen: ViewportId }
 
 /**
  * Reparte lo que ya muestra una Composición entre las pantallas de otra Plantilla.
@@ -97,7 +97,7 @@ export function placeContents(screens: ViewportId[], url: string, current: Conte
     if (same) return same
     const moved = take(left.find(c => current.includes(c)))
     if (moved) return { ...moved, screen, capture: moved.source === 'upload' ? moved.upload : null }
-    return { screen, source: upload ? 'upload' : 'main', ownUrl: '', upload, scroll: 0, wait: 0, capture: upload }
+    return { screen, source: upload ? 'upload' : 'main', ownUrl: '', upload, scroll: 0, wait: 0, hidden: [], capture: upload }
   })
   // Si el sitio se captura otra vez mientras tanto, la Captura de antes ya no serviría
   return { contents, spare: left.map(c => ({ ...c, capture: c.source === 'upload' ? c.upload : null })) }

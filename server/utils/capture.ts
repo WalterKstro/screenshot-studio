@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { devices as profiles, type LaunchOptions } from 'playwright'
+import { devices as profiles, type LaunchOptions, type Page } from 'playwright'
 import sharp from 'sharp'
-import type { Capture } from '~~/shared/composition'
+import { hiddenSchema, type Capture } from '~~/shared/composition'
 import { viewports, type ViewportId } from '~~/shared/frames'
 import { startGuardProxy } from './guard-proxy'
+import { HIDE_AT, HIDE_NOTICES, HIDE_SELECTED, inPage, PENDING_IMAGES } from './page-scripts'
 
 // Contenedores de los avisos de cookies más usados
 const COOKIE_BANNERS = [
@@ -11,9 +12,12 @@ const COOKIE_BANNERS = [
   '#usercentrics-cmp-ui', '#didomi-host', '#qc-cmp2-container', '#truste-consent-track', '#iubenda-cs-banner',
   '#cmplz-cookiebanner-container', '#hs-eu-cookie-confirmation', '#termly-code-snippet-support', '#cookie-law-info-bar',
   '.cky-consent-container', '.cky-overlay', '.fc-consent-root', '.osano-cm-window', '.cc-window', '#cookiescript_injected',
+  '[id^=sp_message_container]', '#klaro', '#axeptio_overlay', '#tarteaucitronRoot', '#cookie-notice', '#BorlabsCookieBox', '#shopify-pc__banner',
 ].join(',')
 
 export class CaptureError extends Error {}
+/** El sitio se capturó bien, pero en el punto elegido no había nada */
+export class NothingToHideError extends Error {}
 
 /** Color más repetido en el borde superior: es el que continúa el sitio bajo el notch. */
 export async function topColor(png: Buffer) {
@@ -68,11 +72,34 @@ export const guardedLaunch = (port: number): LaunchOptions => ({
   ],
 })
 
-export async function captureSite(url: string, id: ViewportId, { scroll = 0, wait = 0 } = {}): Promise<Capture> {
+type Options = {
+  scroll?: number
+  wait?: number
+  /** Selectores de los Elementos ocultos */
+  hidden?: string[]
+  /** Punto de la pantalla, en píxeles CSS, donde hay algo más que ocultar */
+  hideAt?: { x: number, y: number }
+}
+
+/** Lo más que se esperan las imágenes que siguen cargando cuando todo lo demás ya está. */
+const LATE_IMAGES = 8_000
+
+/** Espera a que no falten imágenes a la vista. Devuelve si quedó alguna. */
+async function waitForImages(page: Page) {
+  const until = Date.now() + LATE_IMAGES
+  while (await page.evaluate(`(${PENDING_IMAGES})()`).catch(() => 0)) {
+    if (Date.now() > until) return true
+    await page.waitForTimeout(150)
+  }
+  return false
+}
+
+/** Con `hideAt`, devuelve además el selector de lo que se ocultó. */
+export async function captureSite(url: string, id: ViewportId, { scroll = 0, wait = 0, hidden = [], hideAt }: Options = {}): Promise<{ capture: Capture, hid: string | null }> {
   const { width, height, density, mobile } = viewports[id]
   const proxy = await startGuardProxy()
   try {
-    const png = await withBrowser(guardedLaunch(proxy.port), async (browser) => {
+    const taken = await withBrowser(guardedLaunch(proxy.port), async (browser) => {
       const context = await browser.newContext({
         viewport: { width, height },
         deviceScaleFactor: density,
@@ -98,19 +125,36 @@ export async function captureSite(url: string, id: ViewportId, { scroll = 0, wai
       await page.waitForLoadState('load', { timeout: 15_000 }).catch(() => {})
       await page.waitForLoadState('networkidle', { timeout: 4_000 }).catch(() => {})
       await page.waitForTimeout(800 + wait * 1000)
+      // Si el sitio cambia de página justo entonces, la segunda pasada lo cubre
+      const hide = async () => {
+        await page.evaluate(inPage(HIDE_NOTICES, COOKIE_BANNERS)).catch(() => {})
+        await page.evaluate(inPage(HIDE_SELECTED, hidden)).catch(() => {})
+      }
+      await hide()
       if (scroll) {
         await page.evaluate(`window.scrollTo({ top: ${Number(scroll)}, behavior: 'instant' })`)
         // Da tiempo a lo que aparece al desplazarse
         await page.waitForTimeout(1000)
       }
-      return page.screenshot({
+      const incomplete = await waitForImages(page)
+      // Otra vez: los avisos suelen llegar tarde, y al desplazarse aparecen cosas nuevas
+      await hide()
+      let hid: string | null = null
+      if (hideAt) {
+        const found = hiddenSchema.safeParse(await page.evaluate(inPage(HIDE_AT, hideAt.x, hideAt.y)))
+        if (!found.success) throw new NothingToHideError('Ahí no hay nada que se pueda ocultar. Prueba en otro punto.')
+        hid = found.data
+      }
+      const png = await page.screenshot({
         animations: 'disabled',
         caret: 'hide',
         style: `${COOKIE_BANNERS}{display:none!important}`,
         timeout: 20_000,
       })
+      return { png, hid, incomplete }
     })
-    return await storeCapture(png)
+    const capture = await storeCapture(taken.png)
+    return { capture: taken.incomplete ? { ...capture, incomplete: true } : capture, hid: taken.hid }
   }
   finally { proxy.close() }
 }

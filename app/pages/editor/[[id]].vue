@@ -24,7 +24,7 @@ definePageMeta({
   },
 })
 
-const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, arrangement, start, download } = useStudio()
+const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, arrangement, takes, session, start, download } = useStudio()
 
 const formatOptions = computed(() => (Object.entries(formats) as [Format, string][])
   .map(([value, name]) => ({ value, name, disabled: value === 'jpeg' && background.value.type === 'transparent' })))
@@ -37,10 +37,13 @@ useHead({ title: () => (url.value ? `${new URL(url.value).hostname.replace(/^www
 
 const { shown, spoken, shift, hold, release, flash } = useCentering()
 const { id, saving, pending, flush, schedule, saveAsNew } = useSaving()
+const { begin, changed, listen } = useHistory()
 const route = useRoute()
 let leaving = false
 
 watch([url, size, background, scenes, format, scale], schedule, { deep: true })
+watch([url, size, background, scenes, takes], changed, { deep: true })
+watch(session, begin, { flush: 'post' })
 // La dirección de la página pasa a ser la de la Composición guardada
 watch(id, (saved) => { if (saved && !leaving && route.params.id !== saved) navigateTo(`/editor/${saved}`, { replace: true }) })
 
@@ -55,12 +58,16 @@ onBeforeRouteUpdate(async () => { await flush() })
 // Al ocultar o cerrar la pestaña no se espera el segundo de margen
 const onHide = () => { if (document.visibilityState === 'hidden') flush() }
 const onUnload = (event: BeforeUnloadEvent) => { if (pending() && saving.value.message) event.preventDefault() }
+let stopListening = () => {}
 onMounted(() => {
   schedule()
+  begin()
+  stopListening = listen()
   document.addEventListener('visibilitychange', onHide)
   window.addEventListener('beforeunload', onUnload)
 })
 onBeforeUnmount(() => {
+  stopListening()
   document.removeEventListener('visibilitychange', onHide)
   window.removeEventListener('beforeunload', onUnload)
 })
@@ -123,6 +130,7 @@ const guideStyle = ({ axis, at, from, to }: Guide) => {
   <div class="grid min-h-dvh grid-rows-[auto_1fr] lg:h-dvh">
     <header class="flex flex-wrap items-start gap-x-6 gap-y-3 border-b border-line bg-panel px-5 py-3">
       <NuxtLink to="/" class="flex min-h-11 items-center font-semibold tracking-tight underline-offset-4 hover:underline">Screenshot Studio</NuxtLink>
+      <HistoryButtons />
       <div role="status" class="flex min-h-11 min-w-20 flex-wrap items-center gap-x-2.5 text-sm" :class="saving.message ? 'text-error' : 'text-dim'">
         {{ saving.message || { idle: '', saving: 'Guardando…', saved: 'Guardado' }[saving.status as 'idle' | 'saving' | 'saved'] }}
         <button v-if="saving.status === 'error'" type="button" class="button button-small text-ink" @click="flush">Reintentar</button>

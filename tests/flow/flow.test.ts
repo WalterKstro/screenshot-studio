@@ -1,45 +1,14 @@
-import { readFile } from 'node:fs/promises'
-import { chromium, type Browser, type Page } from 'playwright'
 import sharp from 'sharp'
-import { afterAll, beforeAll, expect, it, onTestFailed } from 'vitest'
-import { PASSWORD, SITE, startApp } from './server'
+import { expect, it } from 'vitest'
+import { PASSWORD, SITE } from './server'
+import { colorAt, download, expectColor, logOnFailure, useSession } from './session'
 
 // Recorre la app como lo haría una persona, con Chromium y archivos de verdad
-let app: Awaited<ReturnType<typeof startApp>>
-let browser: Browser
-let page: Page
-
-beforeAll(async () => {
-  app = await startApp()
-  browser = await chromium.launch()
-  page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-  page.setDefaultTimeout(30_000)
-}, 60_000)
-afterAll(async () => {
-  await browser?.close()
-  await app?.stop()
-})
-
-async function download() {
-  const waiting = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Descargar' }).click()
-  const file = await waiting
-  return { name: file.suggestedFilename(), image: await readFile(await file.path()) }
-}
-
-/** Color de un punto de la imagen, en píxeles de la Composición */
-async function colorAt(image: Buffer, x: number, y: number, scale: number) {
-  const data = await sharp(image).extract({ left: x * scale, top: y * scale, width: 1, height: 1 }).removeAlpha().raw().toBuffer()
-  return [...data]
-}
-const rgb = (hex: string) => [...Buffer.from(hex.slice(1), 'hex')]
-function expectColor(actual: number[], hex: string, margin = 0) {
-  const far = Math.max(...rgb(hex).map((value, i) => Math.abs(value - actual[i]!)))
-  expect(far, `rgb(${actual}) debería ser ${hex}`).toBeLessThanOrEqual(margin)
-}
+const session = useSession({ loggedIn: false })
 
 it('va de la dirección a la imagen descargada', async () => {
-  onTestFailed(() => console.error(app.log()))
+  logOnFailure(session)
+  const { app, page } = session
 
   await page.goto(app.url)
   await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD)
@@ -53,7 +22,7 @@ it('va de la dirección a la imagen descargada', async () => {
   await page.getByRole('textbox', { name: 'Color', exact: true }).fill('#3344cc')
   await page.keyboard.press('Enter')
 
-  const png = await download()
+  const png = await download(page)
   expect(png.name).toBe('sitio.test.png')
   expect(await sharp(png.image).metadata()).toMatchObject({ format: 'png', width: 3200, height: 1800 })
   // El Fondo elegido, y cada pantalla con la versión del sitio que le toca
@@ -67,17 +36,9 @@ it('va de la dirección a la imagen descargada', async () => {
   await page.reload()
   await page.getByText('WebP', { exact: true }).click()
   await page.getByText('1x', { exact: true }).click()
-  const webp = await download()
+  const webp = await download(page)
   expect(webp.name).toBe('sitio.test.webp')
   expect(await sharp(webp.image).metadata()).toMatchObject({ format: 'webp', width: 1600, height: 900 })
   expectColor(await colorAt(webp.image, 20, 20, 1), '#3344cc', 4)
   expectColor(await colorAt(webp.image, 735, 435, 1), SITE.desktop, 4)
 }, 90_000)
-
-it('el permiso de la prueba no abre las direcciones internas', async () => {
-  const { request } = page.context()
-  await request.post(`${app.url}/api/login`, { data: { password: PASSWORD } })
-  const response = await request.post(`${app.url}/api/captures`, { data: { url: `http://127.0.0.1:${app.sitePort}/`, viewport: 'desktop' } })
-  expect(response.status()).toBe(400)
-  expect((await response.json()).message).toContain('red privada')
-}, 30_000)

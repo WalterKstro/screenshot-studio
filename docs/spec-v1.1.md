@@ -32,7 +32,7 @@ Los bloques 0 a 4 funcionan en Docker local y no cuestan nada. El 5 empieza solo
 ### Contenido tardío
 - Si quedan imágenes visibles por cargar, la Captura espera hasta 8 s más. Un sitio que ya cargó no tarda más que hoy.
 - Si al terminar sigue faltando algo, la Captura se usa igual y la app lo avisa.
-- Caso de prueba: airbnb.com, donde hoy faltan los alojamientos. La causa está sin diagnosticar: puede que esperar imágenes no baste.
+- No resuelve airbnb.com: aun esperando 12 s, el sitio no entrega los alojamientos a este navegador ni deja nada pendiente que se pueda detectar. Para casos así está la Imagen propia.
 
 ### Ocultar con un clic
 - El usuario hace clic sobre lo que estorba en la Captura; la app lo oculta y vuelve a capturar.

@@ -72,7 +72,12 @@ export const exportSchema = z.object({
 const storedCapture = captureSchema.extend({
   /** Colores principales del sitio */
   palette: z.array(hex).max(8),
+  /** Al sitio le quedaban imágenes por cargar */
+  incomplete: z.boolean().optional(),
 })
+/** Selector con el que se vuelve a encontrar un Elemento oculto. Viene del sitio: solo se usa dentro de él */
+export const hiddenSchema = z.string().min(1).max(1000)
+export const MAX_HIDDEN = 20
 const address = z.string().max(2000)
 
 /** Lo que se guarda: la Composición y lo necesario para seguir editándola. */
@@ -92,6 +97,8 @@ export const documentSchema = compositionSchema.extend({
     upload: storedCapture.nullable(),
     scroll: z.number().int().min(0).max(50_000),
     wait: z.number().min(0).max(15),
+    /** Elementos ocultos. Lo guardado antes de que existieran no los tiene */
+    hidden: z.array(hiddenSchema).max(MAX_HIDDEN).default([]),
   })).min(1).max(3),
 })
 
