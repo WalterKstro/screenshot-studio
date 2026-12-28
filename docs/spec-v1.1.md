@@ -13,7 +13,7 @@ Que la Captura salga bien a la primera, que editar no dé miedo y que preparar v
 4. Varias URLs.
 5. Cloudflare, opcional.
 
-Los bloques 0 a 4 funcionan en Docker local y no cuestan nada. El 5 empieza solo cuando se decida pagar.
+Los bloques 0 a 4 están hechos, funcionan en Docker local y no cuestan nada. El 5 empieza solo cuando se decida pagar.
 
 ## 0. Base
 - Una prueba recorre el flujo real: entrar, capturar, elegir Plantilla, editar y descargar. Comprueba que la imagen tenga el Tamaño pedido y contenga la Captura.
@@ -65,7 +65,8 @@ Los bloques 0 a 4 funcionan en Docker local y no cuestan nada. El 5 empieza solo
 - En el inicio se pueden pegar hasta 10 direcciones, una por línea. Las repetidas se ignoran y las que no son válidas se señalan antes de empezar.
 - Se elige una sola Plantilla, que se muestra con el primer sitio.
 - Cada sitio da lugar a su propia Composición, independiente de las demás: cambiar una no cambia otra.
-- Las Composiciones aparecen en recientes conforme tienen su primera imagen.
+- Cada Composición aparece en recientes cuando tiene todas sus Capturas, así que se puede abrir y editar mientras siguen las demás.
+- Un grupo nuevo espera su turno detrás del que esté en marcha.
 - Si un sitio falla, no se crea su Composición: se muestra el error con «Reintentar» y se sigue con los demás.
 
 ## 5. Cloudflare, opcional

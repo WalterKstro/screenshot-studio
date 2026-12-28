@@ -24,7 +24,7 @@ const current = computed(() => sites.value.find(s => s.status === 'capturing'))
       <button v-if="!working" type="button" class="button button-small" @click="clear">Cerrar</button>
     </div>
     <ul v-if="failed.length" class="mt-4 space-y-3">
-      <li v-for="site in failed" :key="site.url" class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <li v-for="site in failed" :key="site.id" class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p class="min-w-0 flex-1 basis-64"><span class="break-words">{{ displayUrl(site.url) }}</span><span class="block text-sm text-error">{{ site.error }}</span></p>
         <button type="button" class="button button-small" :aria-label="`Reintentar ${displayUrl(site.url)}`" @click="again(site)">Reintentar</button>
       </li>

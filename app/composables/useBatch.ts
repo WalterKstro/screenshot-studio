@@ -2,11 +2,11 @@ import type { Capture } from '~~/shared/composition'
 import { viewportOf, type ViewportId } from '~~/shared/frames'
 import { fromTemplate, type Template } from '~~/shared/templates'
 
-export type BatchSite = { url: string, status: 'waiting' | 'capturing' | 'done' | 'error', error: string }
+export type BatchSite = { id: number, url: string, template: Template, status: 'waiting' | 'capturing' | 'done' | 'error', error: string }
 
 // Vive fuera de las páginas: se puede editar una Composición mientras se preparan las demás
-let template: Template | undefined
 let running = false
+let lastId = 0
 
 const onUnload = (event: BeforeUnloadEvent) => event.preventDefault()
 
@@ -17,7 +17,8 @@ export function useBatch() {
   const failed = computed(() => sites.value.filter(s => s.status === 'error'))
   const working = computed(() => sites.value.some(s => s.status === 'waiting' || s.status === 'capturing'))
 
-  async function prepare(site: BatchSite, from: Template) {
+  async function prepare(site: BatchSite) {
+    const from = site.template
     site.status = 'capturing'
     site.error = ''
     try {
@@ -40,7 +41,7 @@ export function useBatch() {
     running = true
     window.addEventListener('beforeunload', onUnload)
     try {
-      for (let next; (next = sites.value.find(s => s.status === 'waiting'));) await prepare(next, template!)
+      for (let next; (next = sites.value.find(s => s.status === 'waiting'));) await prepare(next)
     }
     finally {
       running = false
@@ -49,9 +50,9 @@ export function useBatch() {
   }
 
   function start(from: Template, urls: string[]) {
-    template = structuredClone(toRaw(from))
-    // Escribirlas otra vez es pedir los sitios como están ahora; lo que ya mostró la página de Plantillas sigue sirviendo
-    sites.value = urls.map(url => ({ url, status: 'waiting', error: '' }))
+    const added = urls.map((url): BatchSite => ({ id: ++lastId, url, template: from, status: 'waiting', error: '' }))
+    // Si otro grupo sigue en marcha, estos esperan su turno detrás
+    sites.value = working.value ? [...sites.value, ...added] : added
     run()
   }
   function retry(site: BatchSite) {
