@@ -9,6 +9,8 @@ export const PART_BYTES = 16_000_000
 export const MAX_BACKUP_BYTES = 4_000_000_000
 
 const date = z.number().int().min(0)
+/** Se busca en el texto: también encuentra códigos parecidos en una dirección, y no todos son un UUID válido */
+const IMAGE_ID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/
 
 /** Lo que hay en respaldo.json. */
 export const backupSchema = z.object({
@@ -17,17 +19,15 @@ export const backupSchema = z.object({
   date,
   compositions: z.array(z.object({ id: z.uuid(), updatedAt: date, document: documentSchema })),
   templates: z.array(z.object({ id: z.string().regex(/^[a-z0-9-]{1,60}$/), name: templateName, template: templateSchema })),
-  /** Imágenes que ya faltaban al hacerlo */
-  missing: z.array(z.uuid()),
+  /** Lo que encontró imagesIn y no estaba guardado: imágenes que ya faltaban, o códigos parecidos */
+  missing: z.array(z.string().regex(new RegExp(`^${IMAGE_ID.source}$`))),
 })
 export type Backup = z.infer<typeof backupSchema>
 /** Lo que se sabe de un respaldo ya revisado, antes de restaurarlo */
 export type BackupSummary = { date: number, compositions: number, templates: number, images: number }
 
-const UUID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g
-
 /** Imágenes que usan estas Composiciones y Plantillas. */
 export function imagesIn({ compositions, templates }: Pick<Backup, 'compositions' | 'templates'>) {
   const documents = JSON.stringify([compositions.map(c => c.document), templates.map(t => t.template)])
-  return new Set(documents.match(UUID) ?? [])
+  return new Set(documents.match(new RegExp(IMAGE_ID, 'g')) ?? [])
 }

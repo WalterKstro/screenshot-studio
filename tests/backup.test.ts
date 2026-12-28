@@ -82,6 +82,15 @@ it('una imagen que ya faltaba no impide respaldar ni restaurar lo demás', async
   expect(to.store.list()).toHaveLength(2)
 })
 
+it('una dirección con un código parecido al de una imagen no impide restaurar', async () => {
+  // Tiene la forma de un identificador, pero no es un UUID válido
+  const id = from.store.create({ ...documentExample(), url: 'https://ejemplo.com/p/12345678-1234-0234-0234-123456789abc' }, 3000)
+  await save(from)
+  expect(await checkBackup(path)).toMatchObject({ compositions: 3, images: 3 })
+  await restoreBackup(path, to.files, to.store)
+  expect(to.store.get(id)).toEqual(from.store.get(id))
+})
+
 it('acepta uno que se descomprimió y se volvió a comprimir', async () => {
   await zipOf({ 'mi respaldo/respaldo.json': documents(), '__MACOSX/mi respaldo/._respaldo.json': 'x', ...allImages('mi respaldo/') })
   expect(await checkBackup(path)).toMatchObject({ compositions: 2, images: 3 })
