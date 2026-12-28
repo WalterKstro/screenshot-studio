@@ -41,4 +41,15 @@ it('va de la dirección a la imagen descargada', async () => {
   expect(await sharp(webp.image).metadata()).toMatchObject({ format: 'webp', width: 1600, height: 900 })
   expectColor(await colorAt(webp.image, 20, 20, 1), '#3344cc', 4)
   expectColor(await colorAt(webp.image, 735, 435, 1), SITE.desktop, 4)
+
+  // Copiar entrega un PNG aunque el formato elegido sea otro, con el Tamaño nuevo
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: app.url })
+  await page.getByText('Enlace', { exact: true }).click()
+  await page.getByRole('button', { name: 'Copiar', exact: true }).click()
+  await page.getByRole('button', { name: 'Copiada', exact: true }).waitFor()
+  const copied = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read()
+    return [...new Uint8Array(await (await item!.getType('image/png')).arrayBuffer())]
+  })
+  expect(await sharp(Buffer.from(copied)).metadata()).toMatchObject({ format: 'png', width: 1200, height: 630 })
 }, 90_000)

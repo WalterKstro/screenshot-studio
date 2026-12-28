@@ -69,7 +69,7 @@ Los cambios hechos a una Composición desde que se abrió en el editor, en orden
 _Avoid_: Versiones, registro
 
 **Tamaño** (`Size`):
-Las dimensiones finales de la Composición: 16:9, 4:3, 1:1 o personalizado.
+Las dimensiones finales de la Composición: 16:9, 4:3, 1:1, 4:5, 9:16, Enlace (la vista previa al compartir una dirección) o personalizado.
 _Avoid_: Resolución, formato
 
 **Exportación** (`Export`):

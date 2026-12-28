@@ -22,7 +22,7 @@ export async function exportComposition(composition: Composition, format: Format
   const origin = internalOrigin()
   pending.set(token, composition)
   try {
-    const raw = await withBrowser({}, async (browser) => {
+    const raw = await withBrowser('export', {}, async (browser) => {
       const context = await browser.newContext({
         viewport: composition.size,
         deviceScaleFactor: scale * oversample,

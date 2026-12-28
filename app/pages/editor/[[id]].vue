@@ -24,12 +24,15 @@ definePageMeta({
   },
 })
 
-const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, arrangement, takes, session, start, download } = useStudio()
+const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, arrangement, takes, session, copied, start, download, copy } = useStudio()
 
 const formatOptions = computed(() => (Object.entries(formats) as [Format, string][])
   .map(([value, name]) => ({ value, name, disabled: value === 'jpeg' && background.value.type === 'transparent' })))
+// El navegador solo da acceso al portapapeles en localhost o con HTTPS
+const canCopy = typeof ClipboardItem !== 'undefined' && !!navigator.clipboard
 const announcement = computed(() => {
   if (exporting.value) return 'Generando la imagen'
+  if (copied.value) return 'Imagen copiada'
   return ready.value ? 'Captura lista' : 'Capturando'
 })
 
@@ -143,7 +146,8 @@ const guideStyle = ({ axis, at, from, to }: Guide) => {
         <div class="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5">
           <ChoiceField v-model="format" label="Formato" hide-label :options="formatOptions" />
           <ChoiceField v-model="scale" label="Resolución" hide-label :options="[{ value: 1, name: '1x' }, { value: 2, name: '2x' }]" />
-          <button type="button" class="button button-main sm:min-w-32" :disabled="!ready || exporting" @click="download">{{ exporting ? 'Generando…' : 'Descargar' }}</button>
+          <button v-if="canCopy" type="button" class="button sm:min-w-28" :disabled="!ready || !!exporting" title="Copia la imagen en PNG" @click="copy">{{ exporting === 'copy' ? 'Copiando…' : copied ? 'Copiada' : 'Copiar' }}</button>
+          <button type="button" class="button button-main sm:min-w-32" :disabled="!ready || !!exporting" @click="download">{{ exporting === 'download' ? 'Generando…' : 'Descargar' }}</button>
         </div>
         <p role="alert" class="text-right text-error" :class="{ 'mt-2': exportError }">{{ exportError }}</p>
       </div>

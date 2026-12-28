@@ -99,7 +99,7 @@ export async function captureSite(url: string, id: ViewportId, { scroll = 0, wai
   const { width, height, density, mobile } = viewports[id]
   const proxy = await startGuardProxy()
   try {
-    const taken = await withBrowser(guardedLaunch(proxy.port), async (browser) => {
+    const taken = await withBrowser('capture', guardedLaunch(proxy.port), async (browser) => {
       const context = await browser.newContext({
         viewport: { width, height },
         deviceScaleFactor: density,

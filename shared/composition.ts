@@ -122,6 +122,10 @@ export const sizes = [
   { name: '16:9', width: 1600, height: 900 },
   { name: '4:3', width: 1600, height: 1200 },
   { name: '1:1', width: 1400, height: 1400 },
+  { name: '4:5', width: 1200, height: 1500 },
+  { name: '9:16', width: 1080, height: 1920 },
+  // La vista previa que muestran las redes y los chats al compartir una dirección
+  { name: 'Enlace', width: 1200, height: 630 },
 ]
 
 export const solids = ['#e4e6e8', '#d8cbb8', '#f2b8a0', '#a9c5a0', '#8fb3d9', '#3c4650', '#17191c', '#ffffff']

@@ -58,7 +58,8 @@ export function useStudio() {
   const selected = useState('selected', () => 0)
   const format = useState<Format>('format', () => 'png')
   const scale = useState<1 | 2>('scale', () => 2)
-  const exporting = useState('exporting', () => false)
+  const exporting = useState<'' | 'download' | 'copy'>('exporting', () => '')
+  const copied = useState('copied', () => false)
   const exportError = useState('exportError', () => '')
 
   /** Lo que mostraban las Escenas que desaparecieron al cambiar de Plantilla */
@@ -357,33 +358,54 @@ export function useStudio() {
     catch (e) { throw new Error(explainError(e)) }
   }
 
-  async function download() {
-    exporting.value = true
+  const requestExport = (format: Format) => $fetch<Blob>('/api/export', {
+    method: 'POST',
+    body: { composition: composition.value, format, scale: scale.value },
+    responseType: 'blob',
+  })
+
+  async function exportAs(way: 'download' | 'copy', task: () => Promise<void>) {
+    if (exporting.value) return
+    exporting.value = way
     exportError.value = ''
-    try {
-      const blob = await $fetch<Blob>('/api/export', {
-        method: 'POST',
-        body: { composition: composition.value, format: format.value, scale: scale.value },
-        responseType: 'blob',
-      })
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      const name = url.value ? new URL(url.value).hostname.replace(/^www\./, '') : 'composicion'
-      link.download = `${name}.${format.value === 'jpeg' ? 'jpg' : format.value}`
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
-    }
+    copied.value = false
+    try { await task() }
     catch (e) {
+      const { name, statusCode } = e as { name?: string, statusCode?: number }
+      if (name === 'NotAllowedError') exportError.value = 'El navegador no permitió copiar. Deja esta pestaña a la vista mientras se genera.'
       // Con responseType blob, el mensaje del servidor llega sin interpretar
-      exportError.value = (e as { statusCode?: number }).statusCode === 401
-        ? explainError(e)
-        : 'No se pudo generar la imagen. Inténtalo de nuevo.'
+      else exportError.value = statusCode === 401 ? explainError(e) : 'No se pudo generar la imagen. Inténtalo de nuevo.'
     }
-    finally { exporting.value = false }
+    finally { exporting.value = '' }
   }
 
+  const download = () => exportAs('download', async () => {
+    const link = document.createElement('a')
+    const type = format.value
+    link.href = URL.createObjectURL(await requestExport(type))
+    const name = url.value ? new URL(url.value).hostname.replace(/^www\./, '') : 'composicion'
+    link.download = `${name}.${type === 'jpeg' ? 'jpg' : type}`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+  })
+
+  /** Al portapapeles, siempre en PNG: es lo que admiten los navegadores. */
+  const copy = () => exportAs('copy', async () => {
+    // Safari solo deja copiar si se pide en el mismo clic: se le entrega la imagen como promesa
+    const image = requestExport('png')
+    // Si falla, el error que importa es el de la imagen, no el del portapapeles
+    image.catch(() => {})
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })]) }
+    catch (e) {
+      await image
+      throw e
+    }
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 3000)
+  })
+
   return {
-    id, saving, realisticFrames, url, size, background, keptBackgrounds, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, MAX_SCENES, arrangement, takes, session,
-    reset, toDocument, restore, start, startFrom, wanted, arrange, applyTemplate, snapshot, putBack, load, addScene, removeScene, bringToFront, setOwnUrl, setSource, hideAt, showHidden, setFrame, setSize, setBackground, upload, download,
+    id, saving, realisticFrames, url, size, background, keptBackgrounds, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, copied, MAX_SCENES, arrangement, takes, session,
+    reset, toDocument, restore, start, startFrom, wanted, arrange, applyTemplate, snapshot, putBack, load, addScene, removeScene, bringToFront, setOwnUrl, setSource, hideAt, showHidden, setFrame, setSize, setBackground, upload, download, copy,
   }
 }

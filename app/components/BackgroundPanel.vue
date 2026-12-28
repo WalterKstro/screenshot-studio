@@ -53,6 +53,10 @@ const sizeName = computed({
     if (preset) setSize({ width: preset.width, height: preset.height })
   },
 })
+const sizeOptions = [
+  ...sizes.map(({ name, width, height }) => ({ value: name, name, title: `${width} × ${height} px` })),
+  { value: 'custom', name: 'Otro', title: 'Elige ancho y alto' },
+]
 function setSide(side: 'width' | 'height', event: Event) {
   const input = event.target as HTMLInputElement
   const n = Math.round(input.valueAsNumber)
@@ -126,7 +130,16 @@ function setSide(side: 'width' | 'height', event: Event) {
 
     <section aria-labelledby="size-title" class="space-y-3.5">
       <h2 id="size-title" class="mb-2.5 font-semibold">Tamaño de la imagen</h2>
-      <ChoiceField v-model="sizeName" label="Proporción" hide-label :options="[...sizes.map(s => ({ value: s.name, name: s.name })), { value: 'custom', name: 'Otro' }]" />
+      <fieldset>
+        <legend class="sr-only">Proporción</legend>
+        <div class="grid grid-cols-4 gap-1.5">
+          <label
+            v-for="option in sizeOptions" :key="option.value" :title="option.title"
+            class="relative flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-line px-1 text-sm text-dim transition-colors hover:border-edge hover:text-ink has-checked:border-ink has-checked:bg-line has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+          ><input v-model="sizeName" type="radio" name="size" :value="option.value" class="sr-only">{{ option.name }}</label>
+        </div>
+      </fieldset>
+      <p v-if="sizeName === 'Enlace'" class="text-sm text-dim">Para la vista previa al compartir una dirección. En 1x queda en 1200 × 630.</p>
       <div v-if="sizeName === 'custom'" class="grid grid-cols-2 gap-3 text-sm">
         <label class="text-dim">Ancho<input type="number" class="number mt-1.5 h-9 w-full px-2.5" :min="SIZE_LIMITS.min" :max="SIZE_LIMITS.max" :value="size.width" @change="setSide('width', $event)"></label>
         <label class="text-dim">Alto<input type="number" class="number mt-1.5 h-9 w-full px-2.5" :min="SIZE_LIMITS.min" :max="SIZE_LIMITS.max" :value="size.height" @change="setSide('height', $event)"></label>
