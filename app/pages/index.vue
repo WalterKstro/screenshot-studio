@@ -14,6 +14,15 @@ function withUrl(url: string) {
   forgetCaptures(url)
   navigateTo({ path: '/templates', query: { url } })
 }
+const many = ref(false)
+function withUrls(urls: string[]) {
+  image.value = null
+  urls.forEach(forgetCaptures)
+  navigateTo({ path: '/templates', query: { url: urls } })
+}
+const { finished } = useBatch()
+// Cada sitio que termina ya es una Composición más
+watch(finished, () => refresh())
 function withImage(capture: Capture) {
   image.value = capture
   navigateTo('/templates')
@@ -28,8 +37,10 @@ function withImage(capture: Capture) {
       <p class="mt-3 mb-8 max-w-[58ch] text-dim">
         Se captura en alta resolución y la ves en varias plantillas. Eliges una, ajustas el marco, el ángulo y el fondo, y descargas la imagen.
       </p>
-      <UrlForm main action="Capturar" @go="withUrl" />
-      <div class="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-dim">
+      <ManyUrlsForm v-if="many" @go="withUrls" />
+      <UrlForm v-else main action="Capturar" @go="withUrl" />
+      <button type="button" class="text-button mt-3 text-dim" @click="many = !many">{{ many ? 'Capturar un solo sitio' : 'Capturar varios sitios con el mismo estilo' }}</button>
+      <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-dim">
         <span>¿El sitio pide iniciar sesión?</span>
         <UploadButton label="Sube tu propia imagen" @uploaded="withImage" />
       </div>
@@ -38,6 +49,7 @@ function withImage(capture: Capture) {
         <button type="button" class="button button-small ml-2 text-ink" @click="refresh()">Reintentar</button>
       </p>
     </div>
+    <BatchProgress class="mt-12" />
     <RecentCompositions v-if="recent.length" :compositions="recent" class="mt-20" @changed="refresh" />
     <BackupSection :compositions="recent.length" class="mt-20" @restored="refresh" />
   </main>

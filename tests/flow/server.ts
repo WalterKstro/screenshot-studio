@@ -19,6 +19,9 @@ const pages: Record<string, string> = {
   // El aviso llega tarde, como en los sitios reales
   '/aviso': `<script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<div style="${cover};background:${EXTRA.notice}">Usamos cookies <button>Aceptar</button></div>'), 300)</script>`,
   '/imagen': `<img src="/lenta.svg" alt="" style="${cover}">`,
+  '/uno': '',
+  '/dos': '',
+  '/caido': '',
   '/chat': `<div style="${cover};background:${EXTRA.chat}">Hola, ¿te ayudamos?</div>`,
 }
 /** Más que lo que se espera a que un sitio deje de pedir cosas */
@@ -44,12 +47,18 @@ async function freePort() {
 /** Arranca la app ya construida, con datos temporales, y un sitio de ejemplo que capturar. */
 export async function startApp() {
   if (!existsSync(join(root, '.output/server/index.mjs'))) throw new Error('Falta construir la app: bun run build')
+  const visited = new Set<string>()
   const site = createServer((request, response) => {
     const path = request.url ?? '/'
     if (path === '/lenta.svg') {
       response.setHeader('content-type', 'image/svg+xml')
       setTimeout(() => response.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" preserveAspectRatio="none"><rect width="1" height="1" fill="${EXTRA.image}"/></svg>`), SLOW)
       return
+    }
+    // Falla la primera vez que se visita, como un sitio caído por un momento
+    if (path === '/caido' && !visited.has(path)) {
+      visited.add(path)
+      return void response.writeHead(503).end()
     }
     if (pages[path] === undefined) return void response.writeHead(404).end()
     response.setHeader('content-type', 'text/html; charset=utf-8')

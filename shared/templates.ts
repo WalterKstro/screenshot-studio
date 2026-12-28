@@ -1,6 +1,7 @@
 import * as z from 'zod'
-import { compositionSchema, sceneSchema, type CompositionDocument } from './composition'
-import type { DeviceId, Frame, ViewportId } from './frames'
+import { compositionSchema, sceneSchema, type Capture, type CompositionDocument } from './composition'
+import { viewportOf, type DeviceId, type Frame, type ViewportId } from './frames'
+import { displayUrl } from './url'
 
 /** Una Composición sin contenido: ni sitio, ni Capturas, ni Imágenes propias. */
 export const templateSchema = compositionSchema.extend({
@@ -76,6 +77,21 @@ export function allTemplates(stored: StoredTemplate[]): ListedTemplate[] {
 
 export function toTemplate({ size, background, scenes }: CompositionDocument): Template {
   return { size, background, scenes: scenes.map(({ frame, x, y, scale, rotate, shadow }) => ({ frame, x, y, scale, rotate, shadow })) }
+}
+
+/** Una Composición nueva: esta Plantilla con las Capturas de un sitio. */
+export function fromTemplate({ size, background, scenes }: Template, url: string, captures: Partial<Record<ViewportId, Capture>>): CompositionDocument {
+  return {
+    url,
+    size,
+    background,
+    backgroundImage: background.type === 'image' ? background.id : null,
+    format: 'png',
+    scale: 2,
+    scenes: scenes.map(s => ({
+      ...s, address: displayUrl(url), source: 'main', ownUrl: '', upload: null, scroll: 0, wait: 0, hidden: [], capture: captures[viewportOf(s.frame)] ?? null,
+    })),
+  }
 }
 
 /** Lo que muestra una Escena y en qué pantalla, sin cómo está colocada. */

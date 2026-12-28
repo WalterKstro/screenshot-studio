@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { allowFrames, backgroundSchema, backgroundStyle, compositionName, compositionSchema, defaultFrame, documentSchema, exportSchema, gradients, keepBackground, newGradient, reshapeGradient, sceneWidth, solids, type Background, type Composition, type KeptBackgrounds } from '../shared/composition'
 import { deviceIds, devices, frameGeometry, viewportOf, viewports, type Frame } from '../shared/frames'
-import { normalizeUrl } from '../shared/url'
+import { normalizeUrl, parseUrls } from '../shared/url'
 import { documentExample } from './example'
 
 const id = '7f6f3f6e-5f5b-4a52-9d3c-0d5c1c8c1a11'
@@ -134,4 +134,12 @@ describe('normalizeUrl', () => {
   ])('%s → %s', (input, output) => expect(normalizeUrl(input)).toBe(output))
   it.each(['', 'hola mundo', 'localhost:3000', 'file:///etc/passwd', 'javascript:alert(1)', 'ftp://a.com', 'https://u:p@a.com'])(
     'rechaza "%s"', input => expect(normalizeUrl(input)).toBeNull())
+})
+
+it('entiende varias direcciones pegadas de cualquier forma, y señala las que no lo son', () => {
+  expect(parseUrls(' ejemplo.com\n\nhttps://ejemplo.com/ , otro.com/a\r\nhola\nftp://x.com')).toEqual({
+    urls: ['https://ejemplo.com/', 'https://otro.com/a'],
+    invalid: ['hola', 'ftp://x.com'],
+  })
+  expect(parseUrls(' \n ')).toEqual({ urls: [], invalid: [] })
 })

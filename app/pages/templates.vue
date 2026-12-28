@@ -2,17 +2,20 @@
 import type { Capture, DraftComposition } from '~~/shared/composition'
 import { viewportOf, type ViewportId } from '~~/shared/frames'
 import type { ListedTemplate } from '~~/shared/templates'
-import { displayUrl, normalizeUrl } from '~~/shared/url'
+import { displayUrl, MAX_URLS, normalizeUrl } from '~~/shared/url'
 
 definePageMeta({
   // Sin sitio ni Imagen propia no hay nada que mostrar en las Plantillas
   middleware: (to) => {
-    if (!normalizeUrl(String(to.query.url ?? '')) && !useState('ownImage').value) return navigateTo('/')
+    if (!normalizeUrl(String([to.query.url].flat()[0] ?? '')) && !useState('ownImage').value) return navigateTo('/')
   },
 })
 
 const { startFrom } = useStudio()
-const url = normalizeUrl(String(useRoute().query.url ?? '')) ?? ''
+// Con varios sitios, las Plantillas se ven con el primero
+const urls = [useRoute().query.url].flat().map(u => normalizeUrl(String(u ?? ''))).filter(u => u !== null).slice(0, MAX_URLS)
+const url = urls[0] ?? ''
+const { start } = useBatch()
 const ownImage = useState<Capture | null>('ownImage', () => null)
 const image = url ? null : ownImage.value
 useHead({ title: 'Elige una plantilla · Screenshot Studio' })
@@ -53,6 +56,10 @@ const preview = ({ template }: ListedTemplate): DraftComposition => ({
 })
 
 function choose(t: ListedTemplate) {
+  if (urls.length > 1) {
+    start(t.template, urls)
+    return navigateTo('/')
+  }
   startFrom(t.template, url, image)
   navigateTo('/editor')
 }
@@ -84,7 +91,8 @@ async function reload() {
     <NuxtLink to="/" class="inline-flex min-h-11 items-center font-semibold tracking-tight underline-offset-4 hover:underline">Screenshot Studio</NuxtLink>
     <h1 ref="heading" tabindex="-1" class="mt-8 text-3xl font-semibold tracking-tight outline-none">Elige una plantilla</h1>
     <p class="mt-2 text-dim">
-      <span class="break-words text-ink">{{ url ? displayUrl(url) : 'Imagen propia' }}</span>. Después puedes cambiar cualquier detalle, incluso la plantilla.
+      <template v-if="urls.length > 1">Se usará para tus <span class="text-ink">{{ urls.length }} sitios</span>. Aquí la ves con <span class="break-words text-ink">{{ displayUrl(url) }}</span>. Después puedes cambiar cada imagen por separado.</template>
+      <template v-else><span class="break-words text-ink">{{ url ? displayUrl(url) : 'Imagen propia' }}</span>. Después puedes cambiar cualquier detalle, incluso la plantilla.</template>
     </p>
     <p role="status" class="mt-1 min-h-6 text-sm text-dim">{{ !image && !error && ready < viewports.length ? `Capturando tu sitio: ${ready} de ${viewports.length}. Ya puedes elegir.` : '' }}</p>
 
@@ -94,7 +102,7 @@ async function reload() {
       <p v-if="changeError" class="mt-4 text-error">{{ changeError }}</p>
     </div>
 
-    <TemplateList v-slot="{ template: t }" :templates="templates" :preview="preview" :failed="!!error" :disabled="!!error && !ready" class="mt-8" @choose="choose">
+    <TemplateList v-slot="{ template: t }" :templates="templates" :preview="preview" :failed="!!error" :disabled="!!error && !ready && urls.length < 2" class="mt-8" @choose="choose">
       <button v-if="!t.included" type="button" class="text-button text-sm text-dim" :aria-label="`Borrar ${t.name}`" @click="remove(t)">Borrar</button>
       <button v-else-if="t.changed" type="button" class="text-button text-sm text-dim" :aria-label="`Restaurar ${t.name}`" @click="remove(t)">Restaurar la original</button>
     </TemplateList>

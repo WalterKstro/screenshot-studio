@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { guides } from '../shared/centering'
-import { sceneWidth } from '../shared/composition'
+import { documentSchema, sceneWidth } from '../shared/composition'
 import { frameGeometry } from '../shared/frames'
-import { includedTemplates, placeContents, templateName, templateSchema, toTemplate, type Content } from '../shared/templates'
+import { fromTemplate, includedTemplates, placeContents, templateName, templateSchema, toTemplate, type Content } from '../shared/templates'
 import { documentExample, IMAGES } from './example'
 
 describe.each(includedTemplates)('plantilla $name', ({ template }) => {
@@ -87,4 +87,12 @@ describe('al cambiar de Plantilla', () => {
     expect(contents[1]!.source).toBe('main')
     expect(spare).toEqual([phone])
   })
+})
+
+it.each(includedTemplates)('$name se convierte en una Composición que se puede guardar', ({ template }) => {
+  const capture = { id: IMAGES.capture, topColor: '#ffffff', palette: [] }
+  const document = fromTemplate(template, 'https://www.ejemplo.com/', { 'macbook-pro-14': capture, 'iphone-18-pro': capture, 'ipad-pro-11': capture, 'desktop': capture })
+  expect(documentSchema.parse(document)).toEqual(document)
+  expect(document.scenes.every(s => s.capture === capture && s.address === 'ejemplo.com')).toBe(true)
+  expect(toTemplate(document)).toEqual(template)
 })

@@ -11,7 +11,7 @@ it('descarga un respaldo y lo restaura', async () => {
   const { app, page } = session
   await page.goto(app.url)
   await page.getByLabel('Dirección del sitio').fill(SITE.url)
-  await page.getByRole('button', { name: 'Capturar' }).click()
+  await page.getByRole('button', { name: 'Capturar', exact: true }).click()
   await page.getByRole('button', { name: 'Navegador' }).click()
   await page.waitForURL(/\/editor\/[0-9a-f-]{36}$/)
   await page.getByRole('link', { name: 'Screenshot Studio' }).click()

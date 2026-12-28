@@ -9,7 +9,7 @@ it('oculta algo con un clic, y se deshace y rehace con el resto de los cambios',
   const { app, page } = session
   await page.goto(app.url)
   await page.getByLabel('Dirección del sitio').fill(`${SITE.url}chat`)
-  await page.getByRole('button', { name: 'Capturar' }).click()
+  await page.getByRole('button', { name: 'Capturar', exact: true }).click()
   await page.getByRole('button', { name: 'Navegador' }).click()
   await page.waitForURL(/\/editor/)
   const undo = page.getByRole('button', { name: 'Deshacer' })

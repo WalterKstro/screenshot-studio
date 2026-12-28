@@ -15,7 +15,7 @@ it('va de la dirección a la imagen descargada', async () => {
   await page.getByRole('button', { name: 'Entrar' }).click()
 
   await page.getByLabel('Dirección del sitio').fill(SITE.url)
-  await page.getByRole('button', { name: 'Capturar' }).click()
+  await page.getByRole('button', { name: 'Capturar', exact: true }).click()
   await page.getByRole('button', { name: 'Laptop y teléfono' }).click()
 
   await page.getByRole('group', { name: 'Tipo de fondo' }).getByText('Color', { exact: true }).click()
