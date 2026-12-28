@@ -97,5 +97,5 @@ export async function startApp() {
     }
     await new Promise(resolve => setTimeout(resolve, 100))
   }
-  return { url, sitePort, stop, log: () => log }
+  return { url, sitePort, dataDir, stop, log: () => log }
 }

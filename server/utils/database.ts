@@ -19,6 +19,8 @@ export interface DataStore {
   /** Crea la Plantilla o, si ya existe, la cambia */
   putTemplate(template: StoredTemplate): void
   removeTemplate(id: string): void
+  /** Cambia todo lo guardado por esto, de una sola vez: si algo falla, no cambia nada */
+  replaceAll(content: { compositions: SavedComposition[], templates: StoredTemplate[] }): void
   /** Identificadores de todas las imágenes que usa alguna Composición o Plantilla */
   usedImages(): Set<string>
 }
@@ -87,6 +89,21 @@ export class SqliteStore implements DataStore {
 
   removeTemplate(id: string) {
     this.db.prepare('DELETE FROM templates WHERE id = ?').run(id)
+  }
+
+  replaceAll({ compositions, templates }: { compositions: SavedComposition[], templates: StoredTemplate[] }) {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      this.db.exec('DELETE FROM compositions; DELETE FROM templates')
+      const insert = this.db.prepare('INSERT INTO compositions (id, document, updated_at) VALUES (?, ?, ?)')
+      for (const { id, document, updatedAt } of compositions) insert.run(id, JSON.stringify(document), updatedAt)
+      for (const template of templates) this.putTemplate(template)
+      this.db.exec('COMMIT')
+    }
+    catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
   }
 
   usedImages() {

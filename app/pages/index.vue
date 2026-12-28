@@ -39,5 +39,6 @@ function withImage(capture: Capture) {
       </p>
     </div>
     <RecentCompositions v-if="recent.length" :compositions="recent" class="mt-20" @changed="refresh" />
+    <BackupSection :compositions="recent.length" class="mt-20" @restored="refresh" />
   </main>
 </template>
