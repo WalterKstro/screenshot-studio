@@ -93,3 +93,6 @@ export function frameGeometry(frame: Frame) {
     body: [{ x: 0, y: 0, width, height: height + bar, radius: r }],
   }
 }
+
+/** Cómo se nombra una Escena por su Marco. */
+export const frameName = (frame: Frame) => (frame.type === 'device' ? devices[frame.device].short : frame.type === 'browser' ? 'Navegador' : 'Sin marco')

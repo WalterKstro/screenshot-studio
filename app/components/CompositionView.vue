@@ -97,7 +97,7 @@ const scenes = computed(() => composition.scenes.map((scene) => {
         </div>
         <div class="absolute overflow-hidden" :style="s.screen">
           <img v-if="s.scene.capture" :key="s.scene.capture.id" :src="imageUrl(s.scene.capture.id)" :loading="loading" alt="" draggable="false" class="absolute max-w-none object-cover object-top" :style="s.image">
-          <slot v-else :index="i" />
+          <slot v-else :index="i" :place="s.image" />
           <div v-if="s.strip && s.device?.status && s.scene.capture" class="absolute" :style="s.strip">
             <StatusBar :light="s.lightStatus" :phone="s.device.short === 'iPhone'" :unit="s.unit" />
           </div>

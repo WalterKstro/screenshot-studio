@@ -13,11 +13,11 @@ definePageMeta({
 
 const { startFrom } = useStudio()
 // Con varios sitios, las Plantillas se ven con el primero
-const urls = [useRoute().query.url].flat().map(u => normalizeUrl(String(u ?? ''))).filter(u => u !== null).slice(0, MAX_URLS)
-const url = urls[0] ?? ''
+const urls = ref([useRoute().query.url].flat().map(u => normalizeUrl(String(u ?? ''))).filter(u => u !== null).slice(0, MAX_URLS))
+const url = computed(() => urls.value[0] ?? '')
 const { start } = useBatch()
 const ownImage = useState<Capture | null>('ownImage', () => null)
-const image = url ? null : ownImage.value
+const image = url.value ? null : ownImage.value
 useHead({ title: 'Elige una plantilla · Screenshot Studio' })
 
 const { data: templates, error: listError, refresh } = await useFetch<ListedTemplate[]>('/api/templates', { key: 'templates', default: () => [] })
@@ -41,7 +41,7 @@ async function capture() {
   for (const viewport of viewports.value) {
     if (!here) return
     if (captures.value[viewport]) continue
-    try { captures.value[viewport] = await requestCapture({ url, viewport, scroll: 0, wait: 0, hidden: [] }) }
+    try { captures.value[viewport] = await requestCapture({ url: url.value, viewport, scroll: 0, wait: 0, hidden: [] }) }
     catch (e) {
       if (here) error.value = explainError(e)
       return
@@ -52,19 +52,30 @@ onMounted(capture)
 
 const preview = ({ template }: ListedTemplate): DraftComposition => ({
   ...template,
-  scenes: template.scenes.map(s => ({ ...s, address: displayUrl(url), capture: image ?? captures.value[viewportOf(s.frame)] ?? null })),
+  scenes: template.scenes.map(s => ({ ...s, address: displayUrl(url.value), capture: image ?? captures.value[viewportOf(s.frame)] ?? null })),
 })
 
 function choose(t: ListedTemplate) {
-  if (urls.length > 1) {
-    start(t.template, urls)
+  if (urls.value.length > 1) {
+    start(t.template, urls.value)
     return navigateTo('/')
   }
-  startFrom(t.template, url, image)
+  startFrom(t.template, url.value, image)
   navigateTo('/editor')
 }
 
 const heading = useTemplateRef('heading')
+/** Ninguna pantalla se pudo capturar: lo más probable es que la dirección esté mal */
+const wrongUrl = computed(() => !!error.value && !ready.value)
+function correct(site: string) {
+  urls.value = [...new Set([site, ...urls.value.slice(1)])]
+  forgetCaptures(site)
+  // Recargar o volver a esta página usa ya la corregida
+  navigateTo({ query: { url: urls.value } }, { replace: true })
+  // El formulario desaparece al reintentar
+  heading.value?.focus()
+  capture()
+}
 const removal = useTemplateRef('removal')
 const restoring = useTemplateRef('restoring')
 const changeError = ref('')
@@ -98,9 +109,10 @@ async function reload() {
 
     <div role="alert">
       <p v-if="listError" class="mt-4 text-error">No se pudieron cargar las plantillas. <button type="button" class="button button-small ml-2 text-ink" @click="reload">Reintentar</button></p>
-      <p v-else-if="error" class="mt-4 text-error">{{ error }} <button type="button" class="button button-small ml-2 text-ink" @click="capture">Reintentar</button></p>
+      <p v-else-if="error && !wrongUrl" class="mt-4 text-error">{{ error }} <button type="button" class="button button-small ml-2 text-ink" @click="capture">Reintentar</button></p>
       <p v-if="changeError" class="mt-4 text-error">{{ changeError }}</p>
     </div>
+    <UrlForm v-if="wrongUrl" :initial="url" :server-error="error" action="Capturar" class="mt-4 max-w-2xl" @go="correct" />
 
     <TemplateList v-slot="{ template: t }" :templates="templates" :preview="preview" :failed="!!error" :disabled="!!error && !ready && urls.length < 2" class="mt-8" @choose="choose">
       <button v-if="!t.included" type="button" class="text-button text-sm text-dim" :aria-label="`Borrar ${t.name}`" @click="remove(t)">Borrar</button>

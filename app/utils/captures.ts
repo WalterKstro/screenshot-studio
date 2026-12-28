@@ -7,13 +7,16 @@ export type CaptureRequest = { url: string, viewport: ViewportId, scroll: number
 // Caducan antes de que el servidor borre las que nadie usa (server/utils/cleanup.ts)
 const CACHE_FOR = 12 * 3_600_000
 const cache = new Map<string, { url: string, request: Promise<Capture> }>()
+/** De qué sitio y en qué pantalla se tomó cada Captura */
+const origins = new Map<string, string>()
+const originOf = ({ url, viewport }: CaptureRequest) => JSON.stringify([url, viewport])
 
 export const captureKey = ({ url, viewport, scroll, wait, hidden }: CaptureRequest) => JSON.stringify([url, viewport, scroll, wait, hidden])
 
 /** Pide una Captura, o devuelve la que ya se pidió igual. Las que fallan no se recuerdan. Solo en el navegador. */
 export function requestCapture(body: CaptureRequest): Promise<Capture> {
   const key = captureKey(body)
-  return cache.get(key)?.request ?? keep(key, body.url, send(body).then(r => r.capture))
+  return cache.get(key)?.request ?? keep(body, send(body).then(r => r.capture))
 }
 
 /** Una Captura igual, sin lo que hay en ese punto. Devuelve con qué volver a encontrar lo que se ocultó. */
@@ -30,13 +33,17 @@ const send = (body: CaptureRequest & { hideAt?: { x: number, y: number } }) =>
 
 /** Recuerda una Captura que ya estaba guardada: si se vuelve a pedir igual, es esa y no una nueva. */
 export function rememberCapture(body: CaptureRequest, capture: Capture) {
-  keep(captureKey(body), body.url, Promise.resolve(capture))
+  keep(body, Promise.resolve(capture))
 }
 
-function keep(key: string, url: string, request: Promise<Capture>) {
+/** Si una Captura es de ese mismo sitio y esa misma pantalla, aunque se pidiera de otro modo. */
+export const isSameView = (capture: Capture, body: CaptureRequest) => origins.get(capture.id) === originOf(body)
+
+function keep(body: CaptureRequest, request: Promise<Capture>) {
+  const key = captureKey(body)
   const forget = () => { if (cache.get(key)?.request === request) cache.delete(key) }
-  cache.set(key, { url, request })
-  request.catch(forget)
+  cache.set(key, { url: body.url, request })
+  request.then(capture => origins.set(capture.id, originOf(body)), forget)
   setTimeout(forget, CACHE_FOR)
   return request
 }

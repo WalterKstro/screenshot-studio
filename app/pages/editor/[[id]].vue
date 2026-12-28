@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { dragBy, scaleFrom, stepBy, type Guide, type Moving } from '~~/shared/centering'
 import { formats, type Format } from '~~/shared/composition'
+import { frameName } from '~~/shared/frames'
 
 definePageMeta({
   // Misma página al recibir su identificador: no se vuelve a montar al guardarse por primera vez
@@ -30,10 +31,17 @@ const formatOptions = computed(() => (Object.entries(formats) as [Format, string
   .map(([value, name]) => ({ value, name, disabled: value === 'jpeg' && background.value.type === 'transparent' })))
 // El navegador solo da acceso al portapapeles en localhost o con HTTPS
 const canCopy = typeof ClipboardItem !== 'undefined' && !!navigator.clipboard
+/** Por qué todavía no hay imagen que descargar */
+const missing = computed(() => {
+  if (scenes.value.some(s => s.status === 'capturing')) return 'Podrás descargarla cuando termine la captura.'
+  const failed = scenes.value.find(s => s.status === 'error')
+  return failed ? `Falta la captura de ${frameName(failed.frame)}. Vuelve a capturar o cambia lo que muestra.` : ''
+})
 const announcement = computed(() => {
   if (exporting.value) return 'Generando la imagen'
   if (copied.value) return 'Imagen copiada'
-  return ready.value ? 'Captura lista' : 'Capturando'
+  if (scenes.value.some(s => s.status === 'capturing')) return 'Capturando'
+  return ready.value ? 'Captura lista' : 'Falta una captura'
 })
 
 useHead({ title: () => (url.value ? `${new URL(url.value).hostname.replace(/^www\./, '')} · Screenshot Studio` : 'Screenshot Studio') })
@@ -174,8 +182,8 @@ const guideStyle = ({ axis, at, from, to }: Guide) => {
         <div class="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5">
           <ChoiceField v-model="format" label="Formato" hide-label :options="formatOptions" />
           <ChoiceField v-model="scale" label="Resolución" hide-label :options="[{ value: 1, name: '1x' }, { value: 2, name: '2x' }]" />
-          <button v-if="canCopy" type="button" class="button sm:min-w-28" :disabled="!ready || !!exporting" title="Copia la imagen en PNG" @click="copy">{{ exporting === 'copy' ? 'Copiando…' : copied ? 'Copiada' : 'Copiar' }}</button>
-          <button type="button" class="button button-main sm:min-w-32" :disabled="!ready || !!exporting" @click="download">{{ exporting === 'download' ? 'Generando…' : 'Descargar' }}</button>
+          <button v-if="canCopy" type="button" class="button sm:min-w-28" :disabled="!ready || !!exporting" :title="missing || 'Copia la imagen en PNG'" aria-describedby="export-size" @click="copy">{{ exporting === 'copy' ? 'Copiando…' : copied ? 'Copiada' : 'Copiar' }}</button>
+          <button type="button" class="button button-main sm:min-w-32" :disabled="!ready || !!exporting" :title="missing" aria-describedby="export-size" @click="download">{{ exporting === 'download' ? 'Generando…' : 'Descargar' }}</button>
         </div>
         <p role="alert" class="text-right text-error" :class="{ 'mt-2': exportError }">{{ exportError }}</p>
       </div>
@@ -195,9 +203,10 @@ const guideStyle = ({ axis, at, from, to }: Guide) => {
           @pointerdown="grab" @pointermove="move" @pointerup="drop" @pointercancel="drop" @keydown="press"
         >
           <CompositionView :composition="composition" :factor="2" class="composition" :class="{ checker: background.type === 'transparent' }">
-            <template #default="{ index }">
-              <div class="grid size-full place-items-center text-dim" :class="{ waiting: scenes[index]?.status === 'capturing' }">
-                <p class="pending px-6 text-center">{{ scenes[index]?.status === 'capturing' ? 'Capturando…' : 'Sin captura' }}</p>
+            <template #default="{ index, place }">
+              <img v-if="scenes[index]?.before" :src="`/api/captures/${scenes[index].before.id}`" alt="" draggable="false" class="absolute max-w-none object-cover object-top opacity-40" :style="place">
+              <div class="absolute inset-0 grid place-items-center" :class="{ waiting: scenes[index]?.status === 'capturing' }">
+                <p class="pending rounded-full bg-panel px-6 py-1 text-center">{{ scenes[index]?.status === 'capturing' ? 'Capturando…' : 'Sin captura' }}</p>
               </div>
             </template>
           </CompositionView>
@@ -208,7 +217,7 @@ const guideStyle = ({ axis, at, from, to }: Guide) => {
           </div>
         </div>
         <p class="mt-4 text-center text-sm text-dim">Arrastra para mover, o desde una esquina para escalar{{ scenes.length > 1 ? '. Con Mayús se mueven todas juntas' : '' }}. Con Cmd o Ctrl no se pega al centro.</p>
-        <p class="text-center text-sm text-dim tabular-nums">Se descarga a {{ size.width * scale }} × {{ size.height * scale }} px.</p>
+        <p id="export-size" class="text-center text-sm text-dim tabular-nums">{{ missing || `Se descarga a ${size.width * scale} × ${size.height * scale} px.` }}</p>
       </main>
 
       <aside class="border-line bg-panel p-5 max-lg:order-3 max-lg:border-t lg:overflow-y-auto lg:border-l" aria-label="Plantilla, fondo y tamaño">

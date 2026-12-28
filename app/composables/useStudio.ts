@@ -7,6 +7,8 @@ import { displayUrl, normalizeUrl } from '~~/shared/url'
 export type StudioScene = Omit<DraftScene, 'capture'> & {
   id: number
   capture: Capture | null
+  /** La que se veía antes de volver a capturar. Solo se muestra en el editor */
+  before: Capture | null
   /** De dónde sale la imagen: la dirección principal, una propia o un archivo */
   source: 'main' | 'own' | 'upload'
   ownUrl: string
@@ -75,12 +77,12 @@ export function useStudio() {
   const scene = computed(() => scenes.value[selected.value])
   const composition = computed(() => ({ size: size.value, background: background.value, scenes: scenes.value }))
   const ready = computed(() => scenes.value.length > 0 && scenes.value.every(s => s.status === 'ready'))
-  const palette = computed(() => [...new Set(scenes.value.flatMap(s => s.capture?.palette ?? []))].slice(0, 8))
+  const palette = computed(() => [...new Set(scenes.value.flatMap(s => (s.capture ?? s.before)?.palette ?? []))].slice(0, 8))
   /** El error que corresponde a la dirección principal */
   const mainError = computed(() => scenes.value.find(s => s.source === 'main' && s.error)?.error ?? '')
 
   /** Lo que hay que pedir para una Escena; null si usa una imagen propia. */
-  const wanted = (s: Omit<StudioScene, 'id' | 'status' | 'error'>): CaptureRequest | null => (s.source === 'upload'
+  const wanted = (s: Omit<StudioScene, 'id' | 'status' | 'error' | 'before'>): CaptureRequest | null => (s.source === 'upload'
     ? null
     : { url: s.source === 'own' ? s.ownUrl : url.value, viewport: viewportOf(s.frame), scroll: s.scroll, wait: s.wait, hidden: s.hidden })
 
@@ -89,6 +91,7 @@ export function useStudio() {
     const body = wanted(s)
     if (!body) {
       latest.delete(s.id)
+      s.before = null
       s.capture = s.upload
       s.status = 'ready'
       s.address = ''
@@ -96,6 +99,7 @@ export function useStudio() {
     }
     s.address = displayUrl(body.url)
     s.status = 'capturing'
+    s.before = s.capture ?? s.before
     s.capture = null
     const request = requestCapture(body)
     latest.set(s.id, request)
@@ -108,8 +112,11 @@ export function useStudio() {
     catch (e) {
       if (latest.get(s.id) !== request) return
       s.error = explainError(e)
-      s.status = 'error'
+      // La anterior sigue sirviendo si es del mismo sitio y la misma pantalla
+      s.capture = s.before && isSameView(s.before, body) ? s.before : null
+      s.status = s.capture ? 'ready' : 'error'
     }
+    s.before = null
   }
 
   /** Deja todo como al empezar. */
@@ -139,7 +146,7 @@ export function useStudio() {
       backgroundImage: image?.type === 'image' ? image.id : null,
       format: format.value,
       scale: scale.value,
-      scenes: scenes.value.map(({ id: _id, status: _status, error: _error, ...rest }) => rest),
+      scenes: scenes.value.map(({ id: _id, status: _status, error: _error, before: _before, ...rest }) => rest),
     }
   }
 
@@ -152,7 +159,7 @@ export function useStudio() {
     if (document.backgroundImage) keptBackgrounds.value = { image: { type: 'image', id: document.backgroundImage } }
     format.value = document.format
     scale.value = document.scale
-    scenes.value = document.scenes.map(s => ({ ...s, id: nextId++, status: s.capture ? 'ready' : 'capturing', error: '' }))
+    scenes.value = document.scenes.map(s => ({ ...s, id: nextId++, status: s.capture ? 'ready' : 'capturing', error: '', before: null }))
     for (const s of scenes.value) {
       const body = wanted(s)
       // Las que se guardaron a medio capturar
@@ -196,7 +203,7 @@ export function useStudio() {
     size.value = { ...template.size }
     spare.value = next.spare
     selected.value = 0
-    scenes.value = next.scenes.map(s => ({ ...s, id: nextId++, status: s.capture ? 'ready' : 'capturing', error: '' }))
+    scenes.value = next.scenes.map(s => ({ ...s, id: nextId++, status: s.capture ? 'ready' : 'capturing', error: '', before: null }))
     for (const s of scenes.value) if (!s.capture) load(s)
     arrangement.value++
   }
@@ -232,13 +239,15 @@ export function useStudio() {
       // Una que falló se queda como estaba: reintentar es decisión de la persona
       if (s.status === 'capturing' || (stale && body && !shown.has(s.capture?.id))) load(s)
       // Lo que se vuelva a pedir igual es esta Captura, no otra más nueva
-      else if (body && s.capture) rememberCapture(body, s.capture)
+      // Con un error a la vista, la que se muestra es la anterior a lo que se pidió
+      else if (body && s.capture && !s.error) rememberCapture(body, s.capture)
     }
   }
 
   const newContent = (image: Capture | null) => ({
     id: nextId++,
     capture: null,
+    before: null,
     address: '',
     source: image ? 'upload' as const : 'main' as const,
     ownUrl: '',

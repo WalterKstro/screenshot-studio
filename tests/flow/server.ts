@@ -48,6 +48,8 @@ async function freePort() {
 export async function startApp() {
   if (!existsSync(join(root, '.output/server/index.mjs'))) throw new Error('Falta construir la app: bun run build')
   const visited = new Set<string>()
+  /** Con `down`, el sitio de ejemplo deja de responder bien */
+  const status = { down: false }
   const site = createServer((request, response) => {
     const path = request.url ?? '/'
     if (path === '/lenta.svg') {
@@ -55,6 +57,7 @@ export async function startApp() {
       setTimeout(() => response.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" preserveAspectRatio="none"><rect width="1" height="1" fill="${EXTRA.image}"/></svg>`), SLOW)
       return
     }
+    if (status.down) return void response.writeHead(503).end()
     // Falla la primera vez que se visita, como un sitio caído por un momento
     if (path === '/caido' && !visited.has(path)) {
       visited.add(path)
@@ -106,5 +109,5 @@ export async function startApp() {
     }
     await new Promise(resolve => setTimeout(resolve, 100))
   }
-  return { url, sitePort, dataDir, stop, log: () => log }
+  return { url, sitePort, dataDir, status, stop, log: () => log }
 }

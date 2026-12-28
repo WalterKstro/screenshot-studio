@@ -9,7 +9,7 @@
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck",
     "test": "vitest run --project unit",
-    "test:flow": "bun run build && vitest run --project flow"
+    "test:flow": "bun run build && vitest run --project flow --maxWorkers 4"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "^5.3.1",

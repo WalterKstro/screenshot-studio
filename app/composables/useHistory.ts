@@ -14,7 +14,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 
 /** Lo que decidió la persona, sin lo que llega después: Capturas, avances y errores. */
 const decided = ({ url, size, background, takes, scenes }: Step) => JSON.stringify([url, size, background, takes,
-  scenes.map(({ capture: _capture, status: _status, error: _error, address: _address, ...rest }) => rest)])
+  scenes.map(({ capture: _capture, before: _before, status: _status, error: _error, address: _address, ...rest }) => rest)])
 const same = (a: Step, b: Step) => decided(a) === decided(b)
 
 /** Deshacer y rehacer en el editor. */

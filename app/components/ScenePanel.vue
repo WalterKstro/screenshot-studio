@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Axis } from '~~/shared/centering'
 import { angles, defaultFrame, SCALE_LIMITS, type Capture } from '~~/shared/composition'
-import { deviceIds, devices, type DeviceId, type Frame } from '~~/shared/frames'
+import { deviceIds, devices, frameName, type DeviceId, type Frame } from '~~/shared/frames'
 
 const { scenes, selected, scene, size, MAX_SCENES, addScene, removeScene, bringToFront, load, setFrame, setOwnUrl, setSource, realisticFrames, url } = useStudio()
 const { isCentered, center, flash, rescale } = useCentering()
@@ -16,7 +16,6 @@ const frameOptions = [
   ...deviceIds.map(id => ({ id, name: devices[id].short })),
 ]
 const frameId = (frame: Frame) => (frame.type === 'device' ? frame.device : frame.type)
-const frameName = (frame: Frame) => (frame.type === 'none' ? 'Sin marco' : frameOptions.find(o => o.id === frameId(frame))!.name)
 
 function pickFrame(id: string) {
   const s = scene.value!
