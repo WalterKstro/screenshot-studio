@@ -37,6 +37,7 @@ const frameSchema = z.discriminatedUnion('type', [
 ])
 
 const coordinate = z.number().min(-5000).max(5000)
+export const SCALE_LIMITS = { min: 0.1, max: 3 }
 export const sceneSchema = z.object({
   capture: captureSchema,
   /** Texto de la barra del navegador */
@@ -46,7 +47,7 @@ export const sceneSchema = z.object({
   x: coordinate,
   y: coordinate,
   /** 1 es el tamaño con el que el Marco cabe cómodo en la Composición */
-  scale: z.number().min(0.1).max(3),
+  scale: z.number().min(SCALE_LIMITS.min).max(SCALE_LIMITS.max),
   rotate: z.object({ x: z.number().min(-60).max(60), y: z.number().min(-60).max(60), z: z.number().min(-180).max(180) }),
   shadow: z.number().min(0).max(100),
 })

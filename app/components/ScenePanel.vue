@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { Axis } from '~~/shared/centering'
-import { angles, defaultFrame, type Capture } from '~~/shared/composition'
+import { angles, defaultFrame, SCALE_LIMITS, type Capture } from '~~/shared/composition'
 import { deviceIds, devices, type DeviceId, type Frame } from '~~/shared/frames'
 
 const { scenes, selected, scene, size, MAX_SCENES, addScene, removeScene, bringToFront, load, setFrame, setOwnUrl, setSource, realisticFrames, url } = useStudio()
-const { isCentered, center, flash } = useCentering()
+const { isCentered, center, flash, rescale } = useCentering()
 const centerOptions: { axis: Axis, name: string, label: string }[] = [
   { axis: 'x', name: 'Horizontal', label: 'Centrar horizontal' },
   { axis: 'y', name: 'Vertical', label: 'Centrar vertical' },
@@ -24,7 +24,7 @@ function pickFrame(id: string) {
   setFrame(s, id === 'none' || id === 'browser' ? defaultFrame(id) : { type: 'device', device: id as DeviceId, style })
 }
 
-const percent = computed({ get: () => Math.round(scene.value!.scale * 100), set: (v) => { scene.value!.scale = v / 100 } })
+const percent = computed({ get: () => Math.round(scene.value!.scale * 100), set: v => rescale(selected.value, { scale: v / 100 }) })
 const sameAngle = (a: typeof angles[number]) => JSON.stringify(a.rotate) === JSON.stringify(scene.value!.rotate)
 
 // Lo elegido en «Contenido» puede ir por delante de la Escena mientras falta la dirección o el archivo
@@ -122,8 +122,8 @@ function uploaded(capture: Capture) {
     </section>
 
     <section aria-labelledby="place-title" class="space-y-3">
-      <h2 id="place-title" class="mb-2.5 font-semibold">Tamaño y posición</h2>
-      <RangeField v-model="percent" label="Tamaño" :min="10" :max="300" unit="%" />
+      <h2 id="place-title" class="mb-2.5 font-semibold">Escala y posición</h2>
+      <RangeField v-model="percent" label="Escala" :min="SCALE_LIMITS.min * 100" :max="SCALE_LIMITS.max * 100" unit="%" />
       <RangeField v-model="scene.x" label="Horizontal" :min="0" :max="size.width" unit="px" @update:model-value="flash(selected)" />
       <RangeField v-model="scene.y" label="Vertical" :min="0" :max="size.height" unit="px" @update:model-value="flash(selected)" />
       <div role="group" aria-labelledby="center-title">

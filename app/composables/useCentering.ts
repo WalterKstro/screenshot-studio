@@ -1,4 +1,4 @@
-import { centerBy, guides, type Axis, type Guide, type Moving } from '~~/shared/centering'
+import { centerBy, guides, limitBy, type Axis, type Guide, type Moving, type Placed } from '~~/shared/centering'
 
 /** Lo que tarda en irse una Guía cuando no hay un arrastre que la mantenga */
 const LINGER = 1000
@@ -22,14 +22,21 @@ export function useCentering() {
     return `${moving.value === 'group' ? 'Conjunto centrado' : 'Centrada'} ${direction}`
   }).join('. '))
 
-  /** Mueve una Escena o el Conjunto. `from` son las posiciones de partida, si no son las actuales. */
-  function shift(what: Moving, by: { x: number, y: number }, from: { x: number, y: number }[] = scenes.value) {
+  /** Mueve una Escena o el Conjunto, sin que se pierda fuera de la imagen. `from` es de dónde parten, si no es de donde están. */
+  function shift(what: Moving, move: { x: number, y: number }, from: Placed[] = scenes.value) {
+    const by = limitBy(from, what, size.value, move)
     scenes.value.forEach((s, i) => {
       if (what !== 'group' && what !== i) return
       const { x, y } = from[i]!
       s.x = x + by.x
       s.y = y + by.y
     })
+  }
+
+  /** Cambia la Escala de una Escena. Si al encoger se perdiera fuera de la imagen, vuelve a asomarse. */
+  function rescale(index: number, next: Partial<Placed>) {
+    Object.assign(scenes.value[index]!, next)
+    shift(index, { x: 0, y: 0 })
   }
 
   function hold(what: Moving) {
@@ -54,5 +61,5 @@ export function useCentering() {
     flash(what)
   }
 
-  return { shown, spoken, shift, hold, release, flash, isCentered, center }
+  return { shown, spoken, shift, rescale, hold, release, flash, isCentered, center }
 }

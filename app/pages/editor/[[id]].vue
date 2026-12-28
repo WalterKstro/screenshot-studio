@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { dragBy, stepBy, type Guide, type Moving } from '~~/shared/centering'
+import { dragBy, scaleFrom, stepBy, type Guide, type Moving } from '~~/shared/centering'
 import { formats, type Format } from '~~/shared/composition'
 
 definePageMeta({
@@ -24,7 +24,7 @@ definePageMeta({
   },
 })
 
-const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, arrangement, takes, session, copied, start, download, copy } = useStudio()
+const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, arrangement, takes, session, copied, start, download, copy, removeScene } = useStudio()
 
 const formatOptions = computed(() => (Object.entries(formats) as [Format, string][])
   .map(([value, name]) => ({ value, name, disabled: value === 'jpeg' && background.value.type === 'transparent' })))
@@ -38,7 +38,7 @@ const announcement = computed(() => {
 
 useHead({ title: () => (url.value ? `${new URL(url.value).hostname.replace(/^www\./, '')} · Screenshot Studio` : 'Screenshot Studio') })
 
-const { shown, spoken, shift, hold, release, flash } = useCentering()
+const { shown, spoken, shift, rescale, hold, release, flash } = useCentering()
 const { id, saving, pending, flush, schedule, saveAsNew } = useSaving()
 const { begin, changed, listen } = useHistory()
 const route = useRoute()
@@ -80,18 +80,32 @@ const stage = useTemplateRef('stage')
 const REACH = 8
 /** Lo que hay que mover el mouse para que sea un arrastre y no un clic con mal pulso */
 const SLACK = 3
-let drag: { x: number, y: number, unit: number, what: Moving, from: StudioScene[], moving: boolean } | null = null
+type Drag = {
+  x: number
+  y: number
+  unit: number
+  /** Al escalar desde una esquina, dónde se agarró, en píxeles de la Composición */
+  corner: { x: number, y: number } | null
+  what: Moving
+  from: StudioScene[]
+  moving: boolean
+}
+let drag: Drag | null = null
 
 function grab(event: PointerEvent) {
-  const hit = (event.target as Element).closest<HTMLElement>('[data-scene]')
-  if (!hit || event.button !== 0) return
-  selected.value = Number(hit.dataset.scene)
-  const { width } = stage.value!.querySelector('.composition')!.getBoundingClientRect()
+  const target = event.target as Element
+  const corner = target.closest('[data-corner]')
+  const hit = target.closest<HTMLElement>('[data-scene]')
+  if ((!hit && !corner) || event.button !== 0) return
+  if (hit) selected.value = Number(hit.dataset.scene)
+  const { left, top, width } = stage.value!.querySelector('.composition')!.getBoundingClientRect()
+  const unit = size.value.width / width
   drag = {
     x: event.clientX,
     y: event.clientY,
-    unit: size.value.width / width,
-    what: event.shiftKey && scenes.value.length > 1 ? 'group' : selected.value,
+    unit,
+    corner: corner && { x: (event.clientX - left) * unit, y: (event.clientY - top) * unit },
+    what: event.shiftKey && !corner && scenes.value.length > 1 ? 'group' : selected.value,
     from: scenes.value.map(s => ({ ...s })),
     moving: false,
   }
@@ -102,8 +116,12 @@ function move(event: PointerEvent) {
   const by = { x: event.clientX - drag.x, y: event.clientY - drag.y }
   if (!drag.moving && Math.hypot(by.x, by.y) < SLACK) return
   drag.moving = true
+  const { unit, what, from, corner } = drag
+  if (corner) {
+    rescale(selected.value, scaleFrom(from[selected.value]!, size.value, corner, { x: corner.x + by.x * unit, y: corner.y + by.y * unit }))
+    return
+  }
   const free = event.metaKey || event.ctrlKey
-  const { unit, what, from } = drag
   shift(what, dragBy(from, what, size.value, { x: by.x * unit, y: by.y * unit }, free ? 0 : REACH * unit), from)
   hold(what)
 }
@@ -111,7 +129,16 @@ function drop() {
   if (drag?.moving) release()
   drag = null
 }
-function nudge(event: KeyboardEvent) {
+const removed = ref('')
+function press(event: KeyboardEvent) {
+  if ((event.key === 'Delete' || event.key === 'Backspace') && scenes.value.length > 1) {
+    event.preventDefault()
+    // Mantenerla pulsada no se lleva también la siguiente
+    if (drag || event.repeat) return
+    removeScene()
+    removed.value = `Escena quitada. ${scenes.value.length > 1 ? `Quedan ${scenes.value.length}` : 'Queda una'}.`
+    return
+  }
   const step = event.shiftKey ? 20 : 2
   const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key]
   if (!by || drag) return
@@ -131,6 +158,7 @@ const guideStyle = ({ axis, at, from, to }: Guide) => {
 
 <template>
   <div class="grid min-h-dvh grid-rows-[auto_1fr] lg:h-dvh">
+    <a href="#composition" class="button button-main absolute top-3 left-5 z-10 -translate-y-24 focus:translate-y-0" @click.prevent="stage?.focus()">Ir a la composición</a>
     <header class="flex flex-wrap items-start gap-x-6 gap-y-3 border-b border-line bg-panel px-5 py-3">
       <NuxtLink to="/" class="flex min-h-11 items-center font-semibold tracking-tight underline-offset-4 hover:underline">Screenshot Studio</NuxtLink>
       <HistoryButtons />
@@ -160,12 +188,13 @@ const guideStyle = ({ axis, at, from, to }: Guide) => {
         <h1 class="sr-only">Editor</h1>
         <p role="status" class="sr-only">{{ announcement }}</p>
         <p role="status" class="sr-only">{{ spoken }}</p>
+        <p role="status" class="sr-only">{{ removed }}</p>
         <div
-          ref="stage" class="stage grid h-[60vw] place-items-center lg:h-auto lg:flex-1" tabindex="0" role="group" aria-label="Composición. Mueve la escena seleccionada con las flechas."
+          id="composition" ref="stage" class="stage grid h-[60vw] place-items-center lg:h-auto lg:flex-1" tabindex="0" role="group" aria-label="Composición. Mueve la escena seleccionada con las flechas y quítala con Suprimir."
           :style="{ '--u': `min(100cqw / ${size.width}, 100cqh / ${size.height})` }"
-          @pointerdown="grab" @pointermove="move" @pointerup="drop" @pointercancel="drop" @keydown="nudge"
+          @pointerdown="grab" @pointermove="move" @pointerup="drop" @pointercancel="drop" @keydown="press"
         >
-          <CompositionView :composition="composition" :factor="2" :selected="scenes.length > 1 ? selected : -1" class="composition" :class="{ checker: background.type === 'transparent' }">
+          <CompositionView :composition="composition" :factor="2" class="composition" :class="{ checker: background.type === 'transparent' }">
             <template #default="{ index }">
               <div class="grid size-full place-items-center text-dim" :class="{ waiting: scenes[index]?.status === 'capturing' }">
                 <p class="pending px-6 text-center">{{ scenes[index]?.status === 'capturing' ? 'Capturando…' : 'Sin captura' }}</p>
@@ -174,10 +203,11 @@ const guideStyle = ({ axis, at, from, to }: Guide) => {
           </CompositionView>
           <!-- Fuera de CompositionView, que también dibuja la Exportación -->
           <div class="guides" aria-hidden="true">
+            <SceneOutline class="selection" />
             <div v-for="g in shown" :key="g.axis" class="guide" :style="guideStyle(g)" />
           </div>
         </div>
-        <p class="mt-4 text-center text-sm text-dim">Arrastra para mover{{ scenes.length > 1 ? '; con Mayús, todas las escenas juntas' : '' }}. Con Cmd o Ctrl no se pega al centro.</p>
+        <p class="mt-4 text-center text-sm text-dim">Arrastra para mover, o desde una esquina para escalar{{ scenes.length > 1 ? '. Con Mayús se mueven todas juntas' : '' }}. Con Cmd o Ctrl no se pega al centro.</p>
         <p class="text-center text-sm text-dim tabular-nums">Se descarga a {{ size.width * scale }} × {{ size.height * scale }} px.</p>
       </main>
 
@@ -191,7 +221,11 @@ const guideStyle = ({ axis, at, from, to }: Guide) => {
 
 <style scoped>
 /* Sin esto, arrastrar con Mayús selecciona las imágenes como si fueran texto */
-.stage { container-type: size; user-select: none; -webkit-user-select: none; }
+.stage { container-type: size; overflow: clip; overflow-clip-margin: 1.25rem; user-select: none; -webkit-user-select: none; }
+/* La imagen se ve limpia mientras no se esté editando */
+.selection { visibility: hidden; }
+.stage:is(:hover, :active, :focus-visible) .selection { visibility: visible; }
+@media (hover: none) { .selection { visibility: visible; } }
 .composition, .guides { grid-area: 1 / 1; }
 .guides { position: relative; width: calc(var(--u) * v-bind('size.width')); height: calc(var(--u) * v-bind('size.height')); pointer-events: none; }
 /* Blanca con borde oscuro: se distingue sobre cualquier Fondo sin meter color en la interfaz */

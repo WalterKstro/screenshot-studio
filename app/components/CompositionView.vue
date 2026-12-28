@@ -4,12 +4,10 @@ import { BROWSER_BAR, devices, frameGeometry, viewports } from '~~/shared/frames
 
 // Dibuja la Composición. Lo usan el editor y la Exportación, para que siempre coincidan.
 // --u es un píxel de la Composición: 1px al exportar; en el editor, lo que quepa en pantalla.
-const { composition, factor = 1, selected = -1, small = false } = defineProps<{
+const { composition, factor = 1, small = false } = defineProps<{
   composition: DraftComposition
   /** Veces que cada Escena se dibuja más grande antes de reducirse: conserva la nitidez en 3D (ADR 0002) */
   factor?: number
-  /** Escena que el editor resalta */
-  selected?: number
   /** Miniatura: usa imágenes ligeras y solo las carga al acercarse a la pantalla */
   small?: boolean
 }>()
@@ -49,7 +47,6 @@ const scenes = computed(() => composition.scenes.map((scene) => {
       transform: `perspective(${u(PERSPECTIVE)}) rotateX(${rotate.x}deg) rotateY(${rotate.y}deg) rotateZ(${rotate.z}deg) scale(${1 / factor})`,
       willChange: factor > 1 ? 'transform' : undefined,
     },
-    outline: { outlineWidth: u(3 * factor), outlineOffset: u(8 * factor), borderRadius: u(8 * factor) },
     bar: {
       height: u(BROWSER_BAR * k),
       borderRadius: frame.type === 'browser' ? `${u(frame.radius * k)} ${u(frame.radius * k)} 0 0` : undefined,
@@ -109,7 +106,6 @@ const scenes = computed(() => composition.scenes.map((scene) => {
           <img v-if="s.scene.frame.style === 'realistic'" :src="`/api/frames/${s.scene.frame.device}`" :loading="loading" alt="" draggable="false" class="absolute max-w-none" :style="s.file">
           <GenericDevice v-else :device="s.scene.frame.device" class="absolute inset-0 size-full" />
         </template>
-        <div v-if="i === selected" class="absolute inset-0 outline-dashed outline-white mix-blend-difference" :style="s.outline" />
       </div>
     </div>
   </div>

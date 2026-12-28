@@ -24,8 +24,12 @@ _Avoid_: Bloqueo, filtro
 Una Captura o Imagen propia junto con su único Marco, su posición, su escala y su ángulo dentro de la Composición.
 _Avoid_: Capa, elemento, objeto
 
+**Escala** (`scale`):
+Cuánto mide una Escena respecto a la medida con la que su Marco cabe cómodo en la Composición, que es el 100 %.
+_Avoid_: Tamaño, zoom
+
 **Conjunto** (`Group`):
-Todas las Escenas de una Composición tomadas como un solo bloque, sin cambiar la distancia entre ellas.
+Todas las Escenas de una Composición tomadas como un solo bloque. Al moverlo no cambia la distancia entre ellas; al cambiar el Tamaño, escalan juntas y conservan su proporción.
 _Avoid_: Grupo, selección
 
 **Centro visible** (`VisibleCenter`):
@@ -70,7 +74,7 @@ _Avoid_: Versiones, registro
 
 **Tamaño** (`Size`):
 Las dimensiones finales de la Composición: 16:9, 4:3, 1:1, 4:5, 9:16, Enlace (la vista previa al compartir una dirección) o personalizado.
-_Avoid_: Resolución, formato
+_Avoid_: Resolución, formato, escala
 
 **Exportación** (`Export`):
 El archivo PNG, JPG o WebP que se genera a partir de una Composición, en 1x o 2x.

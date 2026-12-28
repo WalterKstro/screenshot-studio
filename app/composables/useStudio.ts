@@ -1,3 +1,4 @@
+import { resizeScenes } from '~~/shared/centering'
 import { defaultFrame, gradients, keepBackground, newGradient, sceneWidth, sizes, type Background, type Capture, type Composition, type CompositionDocument, type DraftScene, type Format, type KeptBackgrounds } from '~~/shared/composition'
 import { viewportOf, type DeviceId, type Frame } from '~~/shared/frames'
 import { placeContents, type Content, type Template } from '~~/shared/templates'
@@ -339,11 +340,8 @@ export function useStudio() {
   }
 
   function setSize(next: Composition['size']) {
-    // Las Escenas conservan su lugar relativo
-    for (const s of scenes.value) {
-      s.x = Math.round(s.x * next.width / size.value.width)
-      s.y = Math.round(s.y * next.height / size.value.height)
-    }
+    if (next.width === size.value.width && next.height === size.value.height) return
+    resizeScenes(scenes.value, size.value, next).forEach((placed, i) => Object.assign(scenes.value[i]!, placed))
     size.value = next
   }
 
