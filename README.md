@@ -23,7 +23,7 @@ bun scripts/fetch-frames.ts
 bun run dev
 ```
 
-`bun run test` ejecuta las pruebas y `bun run typecheck` revisa los tipos.
+`bun run test` ejecuta las pruebas, `bun run typecheck` revisa los tipos y `bun run test:flow` construye la app y la recorre de la dirección a la imagen descargada, con un sitio de ejemplo local. GitHub ejecuta las tres en cada cambio.
 
 ## Desplegar
 

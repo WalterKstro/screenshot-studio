@@ -8,7 +8,8 @@
     "start": "bun .output/server/index.mjs",
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck",
-    "test": "vitest run"
+    "test": "vitest run --project unit",
+    "test:flow": "bun run build && vitest run --project flow"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "^5.3.1",
