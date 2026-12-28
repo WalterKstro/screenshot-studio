@@ -34,7 +34,7 @@ function submit() {
         autocorrect="off" spellcheck="false" enterkeyhint="go" required placeholder="ejemplo.com" class="field"
         :aria-invalid="!!message" aria-describedby="url-error" :autofocus="main" @input="invalid = false"
       >
-      <button type="submit" class="button" :class="{ 'button-main': main }">{{ action }}</button>
+      <button type="submit" :title="action" class="button" :class="{ 'button-main': main }"><slot>{{ action }}</slot></button>
     </div>
     <p id="url-error" role="alert" class="text-error" :class="{ 'mt-2': message }">{{ message }}</p>
   </form>

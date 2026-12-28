@@ -78,7 +78,7 @@ function uploaded(capture: Capture) {
         </button>
       </div>
       <div class="mt-2 flex gap-2">
-        <button type="button" class="button button-small flex-1" :disabled="scenes.length >= MAX_SCENES" @click="addScene()">Agregar dispositivo</button>
+        <button type="button" class="button button-small flex-1" :disabled="scenes.length >= MAX_SCENES" @click="addScene()">Agregar escena</button>
         <button v-if="scenes.length > 1" type="button" class="button button-small" @click="removeScene">Quitar</button>
       </div>
       <button

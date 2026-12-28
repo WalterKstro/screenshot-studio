@@ -2,7 +2,7 @@
 
 Amplía `docs/spec.md` y `docs/spec-v1.1.md`, que siguen vigentes en todo lo que aquí no cambia. Términos en `GLOSSARY.md`. Sale de la auditoría de interfaz y flujo del 2026-12-28.
 
-Estado: aprobada el 2026-12-28.
+Estado: aprobada el 2026-12-28. Los cinco bloques están hechos y funcionan en local.
 
 ## Objetivo
 Que ningún paso rompa lo que ya se veía bien ni deje sin salida. Mismo estilo visual. Solo escritorio, desde 1024 px de ancho.

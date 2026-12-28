@@ -16,7 +16,7 @@ Uso personal: una sola persona que prepara imágenes de sus sitios para su porta
 Convertir la URL de un sitio en una imagen nítida y presentable. Funciona si se llega de la URL a la imagen exportada sin tener que aprender la herramienta.
 
 ## Capabilities and Constraints
-Alcance y orden en `docs/spec.md` y `docs/spec-v1.1.md`; términos en `GLOSSARY.md`; decisiones en `docs/adr/`.
+Alcance y orden en `docs/spec.md`, `docs/spec-v1.1.md` y `docs/spec-v1.2.md`; términos en `GLOSSARY.md`; decisiones en `docs/adr/`.
 
 ## Brand Commitments
 Interfaz oscura y neutra, para que resalte la composición. Textos en español.

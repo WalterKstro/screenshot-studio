@@ -399,10 +399,11 @@ export function useStudio() {
 
   const download = () => exportAs('download', async () => {
     const link = document.createElement('a')
-    const type = format.value
+    // Como son ahora: pueden cambiar mientras se genera
+    const [type, times, { width, height }] = [format.value, scale.value, size.value]
     link.href = URL.createObjectURL(await requestExport(type))
     const name = url.value ? new URL(url.value).hostname.replace(/^www\./, '') : 'composicion'
-    link.download = `${name}.${type === 'jpeg' ? 'jpg' : type}`
+    link.download = `${name}-${width * times}x${height * times}.${type === 'jpeg' ? 'jpg' : type}`
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
   })

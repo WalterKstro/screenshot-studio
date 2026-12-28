@@ -55,17 +55,17 @@ async function restore(event: Event) {
 </script>
 
 <template>
-  <section aria-labelledby="backup-title">
-    <h2 id="backup-title" class="text-lg font-semibold">Respaldo</h2>
-    <p class="mt-1 max-w-[62ch] text-dim">Un archivo ZIP con tus composiciones, plantillas e imágenes. Guárdalo en otro lugar, o úsalo para pasar todo a otra instalación.</p>
-    <div class="mt-4 flex flex-wrap items-center gap-2.5">
-      <a href="/api/backup" download class="button button-small">Descargar respaldo</a>
-      <label class="button button-small has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink" :class="{ 'opacity-50': busy }">
+  <section aria-labelledby="backup-title" class="border-t border-line pt-5 text-sm">
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
+      <h2 id="backup-title" class="font-semibold">Respaldo</h2>
+      <p class="mr-auto text-dim">Todo lo guardado en un archivo ZIP, para tenerlo aparte o pasarlo a otra instalación.</p>
+      <a href="/api/backup" download class="text-button inline-flex items-center">Descargar respaldo</a>
+      <label class="text-button inline-flex items-center rounded has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink" :class="{ 'opacity-50': busy }">
         <input type="file" accept=".zip,application/zip" class="sr-only" :disabled="!!busy" @change="restore">
         Restaurar respaldo
       </label>
-      <p role="status" class="text-sm text-dim">{{ busy || done }}</p>
     </div>
+    <p role="status" class="text-dim" :class="{ 'mt-2': busy || done }">{{ busy || done }}</p>
     <p role="alert" class="text-error" :class="{ 'mt-2': error }">{{ error }}</p>
 
     <ConfirmDialog ref="dialog" title="¿Restaurar este respaldo?" action="Reemplazar todo">

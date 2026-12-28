@@ -37,6 +37,7 @@ const missing = computed(() => {
   const failed = scenes.value.find(s => s.status === 'error')
   return failed ? `Falta la captura de ${frameName(failed.frame)}. Vuelve a capturar o cambia lo que muestra.` : ''
 })
+const recapture = computed(() => (mainError.value ? 'Reintentar' : 'Volver a capturar'))
 const announcement = computed(() => {
   if (exporting.value) return 'Generando la imagen'
   if (copied.value) return 'Imagen copiada'
@@ -169,23 +170,29 @@ const guideStyle = ({ axis, at, from, to }: Guide) => {
 <template>
   <div class="grid min-h-dvh grid-rows-[auto_1fr] lg:h-dvh">
     <a href="#composition" class="button button-main absolute top-3 left-5 z-10 -translate-y-24 focus:translate-y-0" @click.prevent="stage?.focus()">Ir a la composición</a>
-    <header class="flex flex-wrap items-start gap-x-6 gap-y-3 border-b border-line bg-panel px-5 py-3">
-      <NuxtLink to="/" class="flex min-h-11 items-center font-semibold tracking-tight underline-offset-4 hover:underline">Screenshot Studio</NuxtLink>
+    <header class="flex flex-wrap items-start gap-x-3 gap-y-3 border-b border-line bg-panel px-5 py-3 xl:gap-x-6">
+      <NuxtLink to="/" title="Ir al inicio" class="flex min-h-11 items-center font-semibold tracking-tight underline-offset-4 hover:underline">
+        <svg viewBox="0 0 20 20" class="size-5 xl:hidden" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 7-6 7 6v8h-5v-5H8v5H3z" /></svg>
+        <span class="max-xl:sr-only">Screenshot Studio</span>
+      </NuxtLink>
       <HistoryButtons />
       <div role="status" class="flex min-h-11 min-w-20 flex-wrap items-center gap-x-2.5 text-sm" :class="saving.message ? 'text-error' : 'text-dim'">
         {{ saving.message || { idle: '', saving: 'Guardando…', saved: 'Guardado' }[saving.status as 'idle' | 'saving' | 'saved'] }}
         <button v-if="saving.status === 'error'" type="button" class="button button-small text-ink" @click="flush">Reintentar</button>
         <button v-if="saving.status === 'deleted'" type="button" class="button button-small text-ink" @click="saveAsNew">Guardar como nueva</button>
       </div>
-      <div class="order-last w-full max-w-xl xl:order-none xl:w-auto xl:flex-1">
-        <UrlForm :initial="url" :server-error="mainError" :action="mainError ? 'Reintentar' : 'Volver a capturar'" @go="start" />
+      <div class="order-last w-full max-w-xl lg:order-none lg:w-auto lg:flex-1 lg:basis-60">
+        <UrlForm :initial="url" :server-error="mainError" :action="recapture" @go="start">
+          <svg viewBox="0 0 20 20" class="hidden size-5 lg:max-xl:block" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.800-4.300M16.500 3v3.500H13" /></svg>
+          <span class="lg:max-xl:sr-only">{{ recapture }}</span>
+        </UrlForm>
       </div>
       <div class="ml-auto">
-        <div class="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5">
+        <div class="flex flex-wrap items-center justify-end gap-1.5 xl:gap-2.5">
           <ChoiceField v-model="format" label="Formato" hide-label :options="formatOptions" />
           <ChoiceField v-model="scale" label="Resolución" hide-label :options="[{ value: 1, name: '1x' }, { value: 2, name: '2x' }]" />
-          <button v-if="canCopy" type="button" class="button sm:min-w-28" :disabled="!ready || !!exporting" :title="missing || 'Copia la imagen en PNG'" aria-describedby="export-size" @click="copy">{{ exporting === 'copy' ? 'Copiando…' : copied ? 'Copiada' : 'Copiar' }}</button>
-          <button type="button" class="button button-main sm:min-w-32" :disabled="!ready || !!exporting" :title="missing" aria-describedby="export-size" @click="download">{{ exporting === 'download' ? 'Generando…' : 'Descargar' }}</button>
+          <button v-if="canCopy" type="button" class="button xl:min-w-28" :disabled="!ready || !!exporting" :title="missing || 'Copia la imagen en PNG'" aria-describedby="export-size" @click="copy">{{ exporting === 'copy' ? 'Copiando…' : copied ? 'Copiada' : 'Copiar' }}</button>
+          <button type="button" class="button button-main xl:min-w-32" :disabled="!ready || !!exporting" :title="missing" aria-describedby="export-size" @click="download">{{ exporting === 'download' ? 'Generando…' : 'Descargar' }}</button>
         </div>
         <p role="alert" class="text-right text-error" :class="{ 'mt-2': exportError }">{{ exportError }}</p>
       </div>
@@ -219,7 +226,7 @@ const guideStyle = ({ axis, at, from, to }: Guide) => {
           </div>
         </div>
         <p class="mt-4 text-center text-sm text-dim">Arrastra para mover, o desde una esquina para escalar{{ scenes.length > 1 ? '. Con Mayús se mueven todas juntas' : '' }}. Con Cmd o Ctrl no se pega al centro.</p>
-        <p id="export-size" class="text-center text-sm text-dim tabular-nums">{{ missing || `Se descarga a ${size.width * scale} × ${size.height * scale} px.` }}</p>
+        <p id="export-size" class="text-center text-sm text-dim tabular-nums">{{ missing || (exporting && scale === 2 ? 'En 2x tarda unos segundos.' : `Se descarga a ${size.width * scale} × ${size.height * scale} px.`) }}</p>
       </main>
 
       <aside class="border-line bg-panel p-5 max-lg:order-3 max-lg:border-t lg:overflow-y-auto lg:border-l" aria-label="Plantilla, fondo y tamaño">

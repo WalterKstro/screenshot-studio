@@ -23,7 +23,7 @@ it('va de la dirección a la imagen descargada', async () => {
   await page.keyboard.press('Enter')
 
   const png = await download(page)
-  expect(png.name).toBe('sitio.test.png')
+  expect(png.name).toBe('sitio.test-3200x1800.png')
   expect(await sharp(png.image).metadata()).toMatchObject({ format: 'png', width: 3200, height: 1800 })
   // El Fondo elegido, y cada pantalla con la versión del sitio que le toca
   expectColor(await colorAt(png.image, 20, 20, 2), '#3344cc')
@@ -37,7 +37,7 @@ it('va de la dirección a la imagen descargada', async () => {
   await page.getByText('WebP', { exact: true }).click()
   await page.getByText('1x', { exact: true }).click()
   const webp = await download(page)
-  expect(webp.name).toBe('sitio.test.webp')
+  expect(webp.name).toBe('sitio.test-1600x900.webp')
   expect(await sharp(webp.image).metadata()).toMatchObject({ format: 'webp', width: 1600, height: 900 })
   expectColor(await colorAt(webp.image, 20, 20, 1), '#3344cc', 4)
   expectColor(await colorAt(webp.image, 735, 435, 1), SITE.desktop, 4)
