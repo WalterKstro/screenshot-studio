@@ -7,14 +7,14 @@ definePageMeta({
   // Misma página al recibir su identificador: no se vuelve a montar al guardarse por primera vez
   key: 'editor',
   middleware: async (to, from) => {
-    const { id, scenes } = useStudio()
+    const { id, scenes, resuming } = useStudio()
     const wanted = to.params.id as string | undefined
     if (!wanted) {
       // Sin Escenas no hay nada que editar
       if (!scenes.value.length) return navigateTo('/')
       return id.value ? navigateTo(`/editor/${id.value}`, { replace: true }) : undefined
     }
-    if (wanted === id.value && from.name === to.name) return
+    if (wanted === id.value && (from.name === to.name || resuming.value)) return
     try { await useSaving().open(wanted) }
     catch (e) {
       const { statusCode } = e as { statusCode?: number }
@@ -25,7 +25,7 @@ definePageMeta({
   },
 })
 
-const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, arrangement, takes, session, copied, start, download, copy, removeScene } = useStudio()
+const { url, size, background, scenes, selected, scene, composition, ready, mainError, format, scale, exporting, exportError, arrangement, takes, session, resuming, copied, start, download, copy, removeScene } = useStudio()
 
 const formatOptions = computed(() => (Object.entries(formats) as [Format, string][])
   .map(([value, name]) => ({ value, name, disabled: value === 'jpeg' && background.value.type === 'transparent' })))
@@ -48,7 +48,7 @@ useHead({ title: () => (url.value ? `${new URL(url.value).hostname.replace(/^www
 
 const { shown, spoken, shift, rescale, hold, release, flash } = useCentering()
 const { id, saving, pending, flush, schedule, saveAsNew } = useSaving()
-const { begin, changed, listen } = useHistory()
+const { begin, resume, changed, listen } = useHistory()
 const route = useRoute()
 let leaving = false
 
@@ -72,7 +72,9 @@ const onUnload = (event: BeforeUnloadEvent) => { if (pending() && saving.value.m
 let stopListening = () => {}
 onMounted(() => {
   schedule()
-  begin()
+  if (resuming.value) resume()
+  else begin()
+  resuming.value = false
   stopListening = listen()
   document.addEventListener('visibilitychange', onHide)
   window.addEventListener('beforeunload', onUnload)

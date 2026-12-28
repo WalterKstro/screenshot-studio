@@ -37,6 +37,12 @@ export function useHistory() {
     record()
   }
 
+  /** Se vuelve al editor con la misma Composición: lo que cambió fuera es un paso más. */
+  function resume() {
+    held.clear()
+    record()
+  }
+
   /** Algo cambió: se anota ya, o al soltar lo que esté pulsado. */
   function changed() {
     clearTimeout(timer)
@@ -90,5 +96,5 @@ export function useHistory() {
     }
   }
 
-  return { canUndo, canRedo, message, begin, changed, undo, redo, listen }
+  return { canUndo, canRedo, message, begin, resume, changed, undo, redo, listen }
 }

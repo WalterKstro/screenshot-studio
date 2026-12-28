@@ -1,61 +1,16 @@
 <script setup lang="ts">
-import type { Capture, DraftComposition } from '~~/shared/composition'
 import type { ListedTemplate } from '~~/shared/templates'
 
 const emit = defineEmits<{ applied: [name: string] }>()
-const { arrange, wanted, applyTemplate } = useStudio()
+const { applyTemplate } = useStudio()
 
 const dialog = useTemplateRef('dialog')
 const opened = ref(false)
 const templates = ref<ListedTemplate[]>([])
 const loading = ref(false)
 const listError = ref('')
-const error = ref('')
-const captures = ref<Record<string, Capture>>({})
 
-const arranged = computed(() => new Map(opened.value ? templates.value.map(t => [t.id, arrange(t.template).scenes]) : []))
-// Cada Captura que falta, una sola vez y primero las que llenan más Plantillas
-const missing = computed(() => {
-  const uses = new Map<string, { body: CaptureRequest, count: number }>()
-  for (const s of [...arranged.value.values()].flat()) {
-    const body = s.capture ? null : wanted(s)
-    if (!body) continue
-    const key = captureKey(body)
-    uses.set(key, { body, count: (uses.get(key)?.count ?? 0) + 1 })
-  }
-  return [...uses].sort((a, b) => b[1].count - a[1].count).map(([key, { body }]) => ({ key, body }))
-})
-const ready = computed(() => missing.value.filter(m => captures.value[m.key]).length)
-
-const preview = ({ id, template }: ListedTemplate): DraftComposition => ({
-  size: template.size,
-  background: template.background,
-  scenes: arranged.value.get(id)!.map((s) => {
-    const body = wanted(s)
-    return { ...s, capture: s.capture ?? (body && captures.value[captureKey(body)]) ?? null }
-  }),
-})
-
-let turn = 0
-/** De una en una, y solo mientras la ventana siga abierta. Si un sitio falla, no se insiste con él. */
-async function capture() {
-  const mine = ++turn
-  error.value = ''
-  const failed = new Set<string>()
-  for (const { key, body } of missing.value) {
-    if (captures.value[key] || failed.has(body.url)) continue
-    try {
-      const done = await requestCapture(body)
-      if (mine !== turn) return
-      captures.value[key] = done
-    }
-    catch (e) {
-      if (mine !== turn) return
-      failed.add(body.url)
-      error.value = explainError(e)
-    }
-  }
-}
+const { preview, capture, stop, forget, error, ready, total } = useArrangedTemplates(templates, opened)
 
 async function list() {
   loading.value = true
@@ -67,14 +22,14 @@ async function list() {
 }
 
 function open() {
-  captures.value = {}
+  forget()
   opened.value = true
   dialog.value!.showModal()
   list()
 }
 function closed() {
   opened.value = false
-  turn++
+  stop()
 }
 
 function choose(t: ListedTemplate) {
@@ -93,7 +48,7 @@ function choose(t: ListedTemplate) {
         <div class="min-w-0">
           <h2 id="change-template-title" class="text-lg font-semibold">Cambiar plantilla</h2>
           <p class="mt-1 text-dim">Cambia los marcos, su posición, el fondo y el tamaño. Tus imágenes se conservan y puedes deshacerlo.</p>
-          <p role="status" class="min-h-5 text-sm text-dim">{{ loading && !templates.length ? 'Cargando plantillas…' : !error && ready < missing.length ? `Capturando: ${ready} de ${missing.length}. Ya puedes elegir.` : '' }}</p>
+          <p role="status" class="min-h-5 text-sm text-dim">{{ loading && !templates.length ? 'Cargando plantillas…' : !error && ready < total ? `Capturando: ${ready} de ${total}. Ya puedes elegir.` : '' }}</p>
         </div>
         <button type="button" class="button button-small" @click="dialog!.close()">Cancelar</button>
       </header>

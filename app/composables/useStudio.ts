@@ -74,6 +74,9 @@ export function useStudio() {
   /** Cambia con cada Plantilla aplicada y al deshacer o rehacer: los paneles con estado propio empiezan de cero */
   const arrangement = useState('arrangement', () => 0)
 
+  /** Se vuelve al editor con la Composición que sigue en memoria, más nueva que la guardada */
+  const resuming = useState('resuming', () => false)
+
   const scene = computed(() => scenes.value[selected.value])
   const composition = computed(() => ({ size: size.value, background: background.value, scenes: scenes.value }))
   const ready = computed(() => scenes.value.length > 0 && scenes.value.every(s => s.status === 'ready'))
@@ -412,7 +415,7 @@ export function useStudio() {
   })
 
   return {
-    id, saving, realisticFrames, url, size, background, keptBackgrounds, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, copied, MAX_SCENES, arrangement, takes, session,
+    id, saving, realisticFrames, url, size, background, keptBackgrounds, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, copied, MAX_SCENES, arrangement, takes, session, resuming,
     reset, toDocument, restore, start, startFrom, wanted, arrange, applyTemplate, snapshot, putBack, load, addScene, removeScene, bringToFront, setOwnUrl, setSource, hideAt, showHidden, setFrame, setSize, setBackground, upload, download, copy,
   }
 }
