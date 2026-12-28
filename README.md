@@ -1,6 +1,6 @@
 # Screenshot Studio
 
-App web personal que convierte la URL de un sitio en una imagen nítida dentro de un dispositivo. Términos en `GLOSSARY.md`, alcance en `docs/spec.md`, decisiones en `docs/adr/`.
+App web personal que convierte la URL de un sitio en una imagen nítida dentro de un dispositivo. Términos en `GLOSSARY.md`, alcance en `docs/spec.md` y `docs/spec-v1.1.md`, decisiones en `docs/adr/`.
 
 ## Usarla con Docker
 

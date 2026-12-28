@@ -1,6 +1,6 @@
 # Screenshot Studio: especificación v1
 
-Términos en `GLOSSARY.md`. Motivos de las decisiones en `docs/adr/`.
+Términos en `GLOSSARY.md`. Motivos de las decisiones en `docs/adr/`. Lo que sigue está en `docs/spec-v1.1.md`.
 
 ## Objetivo
 App web personal. Convierte una URL en una imagen nítida y presentable para portafolio. Interfaz en español, en navegador de escritorio.
@@ -73,7 +73,7 @@ Automático. Composiciones y Plantillas tras una interfaz; archivos tras otra (A
 Una contraseña, por variable de entorno. Sin cuentas.
 
 ## Stack
-Nuxt 4, TypeScript, Tailwind, Bun, Playwright, SQLite, Docker. Railway primero. Sin API exclusivas de Bun, para poder volver a Node.
+Nuxt 4, TypeScript, Tailwind, Bun, Playwright, SQLite, Docker. Destino del despliegue en el ADR 0005. Sin API exclusivas de Bun, para poder volver a Node.
 
 ## Orden
 1. Prototipo: nitidez con inclinación 3D y Bun + Playwright en Docker (hecho: ambos funcionan, ver ADR 0002).

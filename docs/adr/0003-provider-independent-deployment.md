@@ -1,5 +1,7 @@
 # Despliegue independiente del proveedor
 
+> El destino pasó a ser Cloudflare Containers: ver ADR 0005.
+
 La app se despliega primero en Railway, pero debe poder moverse a otra nube con poco esfuerzo. Por eso se empaqueta en una imagen de Docker, se configura solo con variables de entorno y no usa servicios exclusivos de un proveedor.
 
 El guardado queda detrás de dos interfaces propias: una para los datos (Composiciones y Plantillas) y otra para los archivos (Capturas, Imágenes propias y Marcos). El resto del código no sabe qué hay detrás. La primera versión usa SQLite y una carpeta en disco; cada Composición se guarda como un documento completo, para que cambiar de base de datos no implique rediseñar tablas.

@@ -16,6 +16,10 @@ _Avoid_: Screenshot, pantallazo, foto
 Una imagen que aporta el usuario y que ocupa el lugar de una Captura. Es la vía secundaria; la principal es la URL.
 _Avoid_: Archivo, importación
 
+**Elemento oculto** (`HiddenElement`):
+Una parte del sitio que el usuario decide no mostrar en la Captura de una Escena, como un aviso o un chat.
+_Avoid_: Bloqueo, filtro
+
 **Escena** (`Layer`):
 Una Captura o Imagen propia junto con su único Marco, su posición, su escala y su ángulo dentro de la Composición.
 _Avoid_: Capa, elemento, objeto
@@ -60,6 +64,10 @@ _Avoid_: Radio, tamaño
 Un arreglo ya resuelto que define Marcos, posiciones, ángulos, sombras, Fondo y Tamaño, sin Capturas. Se elige al empezar una Composición y se puede cambiar después por otra. Puede ser incluida o creada por el usuario a partir de una Composición, y ambas se pueden editar.
 _Avoid_: Preset, tema, layout
 
+**Historial** (`History`):
+Los cambios hechos a una Composición desde que se abrió en el editor, en orden, para deshacerlos o rehacerlos. Cambiar de Plantilla es uno más. No se guarda con la Composición.
+_Avoid_: Versiones, registro
+
 **Tamaño** (`Size`):
 Las dimensiones finales de la Composición: 16:9, 4:3, 1:1 o personalizado.
 _Avoid_: Resolución, formato
@@ -67,3 +75,7 @@ _Avoid_: Resolución, formato
 **Exportación** (`Export`):
 El archivo PNG, JPG o WebP que se genera a partir de una Composición, en 1x o 2x.
 _Avoid_: Descarga, render
+
+**Respaldo** (`Backup`):
+Un archivo con todas las Composiciones, las Plantillas y sus imágenes, para guardarlo aparte y restaurarlo aquí o en otra instalación.
+_Avoid_: Copia, exportación
