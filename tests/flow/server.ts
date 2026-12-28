@@ -22,6 +22,8 @@ const pages: Record<string, string> = {
   '/uno': '',
   '/dos': '',
   '/caido': '',
+  // Uno dice algo y el otro no
+  '/estorbos': `<div style="position:fixed;left:0;top:0;width:40vw;height:40vh;background:${EXTRA.chat}">Oferta de verano</div><div style="position:fixed;right:0;top:0;width:40vw;height:40vh;background:${EXTRA.notice}"></div>`,
   '/chat': `<div style="${cover};background:${EXTRA.chat}">Hola, ¿te ayudamos?</div>`,
 }
 /** Más que lo que se espera a que un sitio deje de pedir cosas */

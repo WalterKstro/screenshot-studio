@@ -1,4 +1,4 @@
-import type { Capture } from '~~/shared/composition'
+import type { Capture, HiddenElement } from '~~/shared/composition'
 import type { ViewportId } from '~~/shared/frames'
 
 export type CaptureRequest = { url: string, viewport: ViewportId, scroll: number, wait: number, hidden: string[] }
@@ -19,17 +19,17 @@ export function requestCapture(body: CaptureRequest): Promise<Capture> {
   return cache.get(key)?.request ?? keep(body, send(body).then(r => r.capture))
 }
 
-/** Una Captura igual, sin lo que hay en ese punto. Devuelve con qué volver a encontrar lo que se ocultó. */
+/** Una Captura igual, sin lo que hay en ese punto. Devuelve también lo que se ocultó. */
 export async function requestHiding(body: CaptureRequest, hideAt: { x: number, y: number }) {
   try {
     const { capture, hid } = await send({ ...body, hideAt })
-    return { capture, selector: hid! }
+    return { capture, element: hid! }
   }
   catch (e) { throw new Error(explainError(e)) }
 }
 
 const send = (body: CaptureRequest & { hideAt?: { x: number, y: number } }) =>
-  $fetch<{ capture: Capture, hid: string | null }>('/api/captures', { method: 'POST', body })
+  $fetch<{ capture: Capture, hid: HiddenElement | null }>('/api/captures', { method: 'POST', body })
 
 /** Recuerda una Captura que ya estaba guardada: si se vuelve a pedir igual, es esa y no una nueva. */
 export function rememberCapture(body: CaptureRequest, capture: Capture) {

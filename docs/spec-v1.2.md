@@ -55,7 +55,7 @@ Cada bloque se entrega con sus pruebas y pasa las tres revisiones de GitHub.
 ### Panel
 - Orden: Escenas, Sitio o imagen, Marco, Ángulo, Escala y posición, Ajuste fino.
 - «Ajuste fino» contiene girar, las dos inclinaciones y la posición exacta. Empieza cerrado y el navegador recuerda cómo se dejó.
-- El panel baja de 1540 px a unos 1270 (estimado). Se sigue desplazando a 1440 × 900, pero lo que se usa primero queda a la vista.
+- Con dos Escenas, el panel baja de 1540 px a 1310. Se sigue desplazando a 1440 × 900, pero lo que se usa primero queda a la vista.
 
 ### Ocultar
 - La ventana lista los Elementos ocultos de la Escena, cada uno con «Mostrar».

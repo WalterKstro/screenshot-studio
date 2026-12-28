@@ -2,7 +2,8 @@ import * as z from 'zod'
 import { documentSchema } from './composition'
 import { templateName, templateSchema } from './templates'
 
-export const BACKUP_VERSION = 1
+/** 2: los Elementos ocultos tienen nombre */
+export const BACKUP_VERSION = 2
 /** Un respaldo se sube por partes de este tamaño: el servidor no tiene que recibirlo entero de una vez */
 export const PART_BYTES = 16_000_000
 export const MAX_BACKUP_BYTES = 4_000_000_000
@@ -12,7 +13,7 @@ const date = z.number().int().min(0)
 /** Lo que hay en respaldo.json. */
 export const backupSchema = z.object({
   format: z.literal('screenshot-studio'),
-  version: z.literal(BACKUP_VERSION),
+  version: z.number().int().min(1).max(BACKUP_VERSION),
   date,
   compositions: z.array(z.object({ id: z.uuid(), updatedAt: date, document: documentSchema })),
   templates: z.array(z.object({ id: z.string().regex(/^[a-z0-9-]{1,60}$/), name: templateName, template: templateSchema })),

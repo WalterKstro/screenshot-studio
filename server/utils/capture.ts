@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { devices as profiles, type LaunchOptions, type Page } from 'playwright'
 import sharp from 'sharp'
-import { hiddenSchema, type Capture } from '~~/shared/composition'
+import { hiddenElementSchema, type Capture, type HiddenElement } from '~~/shared/composition'
 import { viewports, type ViewportId } from '~~/shared/frames'
 import { startGuardProxy } from './guard-proxy'
 import { HIDE_AT, HIDE_NOTICES, HIDE_SELECTED, inPage, PENDING_IMAGES } from './page-scripts'
@@ -94,8 +94,8 @@ async function waitForImages(page: Page) {
   return false
 }
 
-/** Con `hideAt`, devuelve además el selector de lo que se ocultó. */
-export async function captureSite(url: string, id: ViewportId, { scroll = 0, wait = 0, hidden = [], hideAt }: Options = {}): Promise<{ capture: Capture, hid: string | null }> {
+/** Con `hideAt`, devuelve además lo que se ocultó. */
+export async function captureSite(url: string, id: ViewportId, { scroll = 0, wait = 0, hidden = [], hideAt }: Options = {}): Promise<{ capture: Capture, hid: HiddenElement | null }> {
   const { width, height, density, mobile } = viewports[id]
   const proxy = await startGuardProxy()
   try {
@@ -139,9 +139,9 @@ export async function captureSite(url: string, id: ViewportId, { scroll = 0, wai
       const incomplete = await waitForImages(page)
       // Otra vez: los avisos suelen llegar tarde, y al desplazarse aparecen cosas nuevas
       await hide()
-      let hid: string | null = null
+      let hid: HiddenElement | null = null
       if (hideAt) {
-        const found = hiddenSchema.safeParse(await page.evaluate(inPage(HIDE_AT, hideAt.x, hideAt.y)))
+        const found = hiddenElementSchema.safeParse(await page.evaluate(inPage(HIDE_AT, hideAt.x, hideAt.y)))
         if (!found.success) throw new NothingToHideError('Ahí no hay nada que se pueda ocultar. Prueba en otro punto.')
         hid = found.data
       }

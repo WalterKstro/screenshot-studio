@@ -5,6 +5,7 @@ import { buffer } from 'node:stream/consumers'
 import sharp from 'sharp'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ZipFile } from 'yazl'
+import { BACKUP_VERSION } from '../shared/backup'
 import { BackupError, checkBackup, createBackup, restoreBackup } from '../server/utils/backup'
 import { SqliteStore } from '../server/utils/database'
 import { DiskStorage } from '../server/utils/storage'
@@ -86,6 +87,14 @@ it('acepta uno que se descomprimió y se volvió a comprimir', async () => {
   expect(await checkBackup(path)).toMatchObject({ compositions: 2, images: 3 })
 })
 
+it('acepta uno de la versión anterior, con Elementos ocultos sin nombre', async () => {
+  const [composition] = from.store.list()
+  const scene = { ...composition!.document.scenes[0], hidden: ['#aviso'] }
+  await zipOf({ 'respaldo.json': documents({ version: 1, compositions: [{ ...composition, document: { ...composition!.document, scenes: [scene] } }] }), ...allImages() })
+  await restoreBackup(path, to.files, to.store)
+  expect(to.store.list()[0]!.document.scenes[0]!.hidden).toEqual([{ selector: '#aviso', name: '' }])
+})
+
 describe('rechaza sin cambiar nada', () => {
   const cases: [string, () => Promise<unknown>][] = [
     ['algo que no es un ZIP', () => writeFile(path, 'hola')],
@@ -101,7 +110,7 @@ describe('rechaza sin cambiar nada', () => {
     ['una imagen que falta', () => zipOf({ 'respaldo.json': documents() })],
     ['algo que no es una imagen', () => zipOf({ 'respaldo.json': documents(), ...allImages(), [`imagenes/${IMAGES.capture}.png`]: '<svg/>' })],
     ['documentos que no son válidos', () => zipOf({ 'respaldo.json': documents({ compositions: [{ id: 'x' }] }), ...allImages() })],
-    ['una versión más nueva', () => zipOf({ 'respaldo.json': documents({ version: 2 }), ...allImages() })],
+    ['una versión más nueva', () => zipOf({ 'respaldo.json': documents({ version: BACKUP_VERSION + 1 }), ...allImages() })],
   ]
   it.each(cases)('%s', async (_, prepare) => {
     await prepare()

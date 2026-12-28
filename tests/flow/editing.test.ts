@@ -24,6 +24,7 @@ it('oculta algo con un clic, y se deshace y rehace con el resto de los cambios',
 
   // Un cambio de Fondo, un arrastre y algo oculto: tres pasos
   await page.getByRole('group', { name: 'Tipo de fondo' }).getByText('Color', { exact: true }).click()
+  await page.getByText('Ajuste fino', { exact: true }).click()
   const x = page.getByRole('spinbutton', { name: 'Horizontal, valor exacto' })
   const box = (await page.locator('[data-scene]').boundingBox())!
   await page.mouse.move(box.x + 200, box.y + 200)
@@ -38,7 +39,7 @@ it('oculta algo con un clic, y se deshace y rehace con el resto de los cambios',
   await page.getByRole('application', { name: 'Captura del sitio' }).click()
   await page.getByText('Se ocultó. Puedes señalar algo más.').waitFor()
   await page.getByRole('button', { name: 'Listo' }).click()
-  await page.getByRole('button', { name: 'Mostrar lo oculto (1)' }).waitFor()
+  await page.getByText('1 elemento oculto', { exact: true }).waitFor()
   expectColor(await center(), SITE.desktop)
 
   await page.keyboard.press('ControlOrMeta+z')

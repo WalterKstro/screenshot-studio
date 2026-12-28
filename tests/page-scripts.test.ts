@@ -68,7 +68,8 @@ describe('ocultar con un clic', () => {
 
   it('oculta todo lo que flota, y el selector lo vuelve a encontrar en otra visita', async () => {
     await page.setContent(html)
-    const selector = await page.evaluate(inPage(HIDE_AT, 810, 610)) as string
+    const { selector, name } = await page.evaluate(inPage(HIDE_AT, 810, 610)) as { selector: string, name: string }
+    expect(name).toBe('Chat')
     expect(await page.getByText('Chat').isVisible()).toBe(false)
     await page.setContent(html)
     expect(await page.getByText('Chat').isVisible()).toBe(true)
@@ -79,8 +80,20 @@ describe('ocultar con un clic', () => {
 
   it('oculta algo que no flota sin llevarse el resto', async () => {
     await page.setContent(html)
-    expect(await page.evaluate(inPage(HIDE_AT, 50, 50))).toBe('#titulo')
+    expect(await page.evaluate(inPage(HIDE_AT, 50, 50))).toEqual({ selector: '#titulo', name: 'Sitio' })
     expect(await page.getByText('Chat').isVisible()).toBe(true)
+  })
+
+  it.each([
+    ['el principio de su texto', `Usamos   cookies\n ${'y más '.repeat(200)}`, /^Usamos cookies y más .{30,}$/, 100],
+    ['lo que dice a los lectores de pantalla', '<button aria-label="Abrir chat" style="width:90px;height:90px"></button>', /^Abrir chat$/, 100],
+    ['«Imagen» si es una y no dice nada', '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" style="width:90px;height:90px">', /^Imagen$/, 100],
+    ['nada si no tiene con qué', '<i></i>', /^$/, 0],
+  ])('le da un nombre: %s', async (_, content, name, max) => {
+    await page.setContent(`<div style="position:fixed;left:300px;top:300px;width:100px;height:100px;overflow:hidden;background:red">${content}</div>`)
+    const found = await page.evaluate(inPage(HIDE_AT, 350, 350)) as { name: string }
+    expect(found.name).toMatch(name)
+    expect(found.name.length).toBeLessThanOrEqual(max)
   })
 
   it('en el fondo de la página no hay nada que ocultar', async () => {

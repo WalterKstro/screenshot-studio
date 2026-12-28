@@ -79,6 +79,8 @@ const storedCapture = captureSchema.extend({
 /** Selector con el que se vuelve a encontrar un Elemento oculto. Viene del sitio: solo se usa dentro de él */
 export const hiddenSchema = z.string().min(1).max(1000)
 export const MAX_HIDDEN = 20
+/** Un Elemento oculto. Su nombre es texto del sitio: solo se muestra como texto. Vacío si no se le encontró uno */
+export const hiddenElementSchema = z.object({ selector: hiddenSchema, name: z.string().max(100) })
 const address = z.string().max(2000)
 
 /** Lo que se guarda: la Composición y lo necesario para seguir editándola. */
@@ -98,12 +100,13 @@ export const documentSchema = compositionSchema.extend({
     upload: storedCapture.nullable(),
     scroll: z.number().int().min(0).max(50_000),
     wait: z.number().min(0).max(15),
-    /** Elementos ocultos. Lo guardado antes de que existieran no los tiene */
-    hidden: z.array(hiddenSchema).max(MAX_HIDDEN).default([]),
+    /** Elementos ocultos. Lo guardado antes de que existieran no los tiene, y los primeros no tenían nombre */
+    hidden: z.array(z.union([hiddenElementSchema, hiddenSchema.transform(selector => ({ selector, name: '' }))])).max(MAX_HIDDEN).default([]),
   })).min(1).max(3),
 })
 
 export type Capture = z.infer<typeof storedCapture>
+export type HiddenElement = z.infer<typeof hiddenElementSchema>
 export type CompositionDocument = z.infer<typeof documentSchema>
 /** Una Composición guardada, como aparece en recientes */
 export type SavedComposition = { id: string, updatedAt: number, document: CompositionDocument }

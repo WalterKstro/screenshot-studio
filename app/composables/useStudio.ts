@@ -1,5 +1,5 @@
 import { resizeScenes } from '~~/shared/centering'
-import { defaultFrame, gradients, keepBackground, newGradient, sceneWidth, sizes, type Background, type Capture, type Composition, type CompositionDocument, type DraftScene, type Format, type KeptBackgrounds } from '~~/shared/composition'
+import { defaultFrame, gradients, keepBackground, newGradient, sceneWidth, sizes, type Background, type Capture, type Composition, type CompositionDocument, type DraftScene, type Format, type HiddenElement, type KeptBackgrounds } from '~~/shared/composition'
 import { viewportOf, type DeviceId, type Frame } from '~~/shared/frames'
 import { placeContents, type Content, type Template } from '~~/shared/templates'
 import { displayUrl, normalizeUrl } from '~~/shared/url'
@@ -16,7 +16,7 @@ export type StudioScene = Omit<DraftScene, 'capture'> & {
   scroll: number
   wait: number
   /** Elementos ocultos */
-  hidden: string[]
+  hidden: HiddenElement[]
   status: 'capturing' | 'ready' | 'error'
   error: string
 }
@@ -87,7 +87,7 @@ export function useStudio() {
   /** Lo que hay que pedir para una Escena; null si usa una imagen propia. */
   const wanted = (s: Omit<StudioScene, 'id' | 'status' | 'error' | 'before'>): CaptureRequest | null => (s.source === 'upload'
     ? null
-    : { url: s.source === 'own' ? s.ownUrl : url.value, viewport: viewportOf(s.frame), scroll: s.scroll, wait: s.wait, hidden: s.hidden })
+    : { url: s.source === 'own' ? s.ownUrl : url.value, viewport: viewportOf(s.frame), scroll: s.scroll, wait: s.wait, hidden: s.hidden.map(h => h.selector) })
 
   async function load(s: StudioScene) {
     s.error = ''
@@ -329,20 +329,28 @@ export function useStudio() {
   async function hideAt(s: StudioScene, point: { x: number, y: number }) {
     const body = wanted(s)
     if (!body) return
-    const { capture, selector } = await requestHiding(body, point)
+    const { capture, element } = await requestHiding(body, point)
+    setHidden(s.id, body, [...s.hidden, element], capture)
+  }
+
+  /** Vuelve a mostrar algunos Elementos ocultos: se quedan solo estos. Los errores, como en hideAt. */
+  async function keepHidden(s: StudioScene, hidden: HiddenElement[]) {
+    const body = wanted(s)
+    if (!body) return
+    try { setHidden(s.id, body, hidden, await requestCapture({ ...body, hidden: hidden.map(h => h.selector) })) }
+    catch (e) { throw new Error(explainError(e)) }
+  }
+
+  /** Lo oculto y su Captura cambian a la vez: es un solo paso del Historial. */
+  function setHidden(scene: number, asked: CaptureRequest, hidden: HiddenElement[], capture: Capture) {
     // Mientras tanto pudo cambiar el sitio, el Marco o la Escena entera
-    const current = scenes.value.find(other => other.id === s.id)
+    const current = scenes.value.find(s => s.id === scene)
     const now = current && wanted(current)
-    if (!now || captureKey(now) !== captureKey(body)) return
-    current.hidden = [...body.hidden, selector]
+    if (!now || captureKey(now) !== captureKey(asked)) return
+    current.hidden = hidden
     rememberCapture(wanted(current)!, capture)
     current.capture = capture
     current.status = 'ready'
-  }
-
-  function showHidden(s: StudioScene) {
-    s.hidden = []
-    load(s)
   }
 
   function setFrame(s: StudioScene, frame: Frame) {
@@ -416,6 +424,6 @@ export function useStudio() {
 
   return {
     id, saving, realisticFrames, url, size, background, keptBackgrounds, scenes, selected, scene, composition, ready, palette, mainError, format, scale, exporting, exportError, copied, MAX_SCENES, arrangement, takes, session, resuming,
-    reset, toDocument, restore, start, startFrom, wanted, arrange, applyTemplate, snapshot, putBack, load, addScene, removeScene, bringToFront, setOwnUrl, setSource, hideAt, showHidden, setFrame, setSize, setBackground, upload, download, copy,
+    reset, toDocument, restore, start, startFrom, wanted, arrange, applyTemplate, snapshot, putBack, load, addScene, removeScene, bringToFront, setOwnUrl, setSource, hideAt, keepHidden, setFrame, setSize, setBackground, upload, download, copy,
   }
 }

@@ -72,7 +72,7 @@ export const HIDE_SELECTED = `(selectors) => {
 }`
 
 /**
- * Oculta lo que hay en un punto de la pantalla y devuelve un selector con el que volver a encontrarlo.
+ * Oculta lo que hay en un punto de la pantalla y devuelve un selector con el que volver a encontrarlo, y su nombre.
  * Si está dentro de algo que flota, se oculta todo eso. null si ahí solo está el fondo de la página.
  */
 export const HIDE_AT = `(x, y) => {
@@ -96,6 +96,10 @@ export const HIDE_AT = `(x, y) => {
     if (e === document.body) { parts.unshift('body'); break }
     parts.unshift(e.localName + ':nth-child(' + ([...e.parentElement.children].indexOf(e) + 1) + ')')
   }
+  const attribute = name => (target.matches('[' + name + ']') ? target : target.querySelector('[' + name + ']'))?.getAttribute(name) || ''
+  const text = [target.innerText || '', ...['aria-label', 'alt', 'title'].map(attribute)].map(t => t.replace(/\\s+/g, ' ').trim()).find(Boolean)
+  const MEDIA = 'img, picture, svg, video, canvas'
+  const name = text ? text.slice(0, 100).trim() : target.matches(MEDIA) || target.querySelector(MEDIA) ? 'Imagen' : ''
   target.style.setProperty('display', 'none', 'important')
-  return parts.join(' > ')
+  return { selector: parts.join(' > '), name }
 }`

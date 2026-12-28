@@ -40,7 +40,7 @@ describe('al cambiar de Plantilla', () => {
   const site = 'https://ejemplo.com/'
   const capture = { id: IMAGES.capture, topColor: '#ffffff', palette: [] }
   const image = { id: IMAGES.upload, topColor: '#000000', palette: [] }
-  const laptop: Content = { screen: 'macbook-pro-14', source: 'main', ownUrl: '', upload: null, scroll: 300, wait: 2, hidden: ['#aviso'], capture }
+  const laptop: Content = { screen: 'macbook-pro-14', source: 'main', ownUrl: '', upload: null, scroll: 300, wait: 2, hidden: [{ selector: '#aviso', name: '' }], capture }
   const phone: Content = { screen: 'iphone-18-pro', source: 'upload', ownUrl: '', upload: image, scroll: 0, wait: 0, hidden: [], capture: image }
 
   it('cada imagen va a la Escena de su mismo tipo de pantalla, sin importar el orden', () => {

@@ -83,6 +83,11 @@ describe('documento guardado', () => {
   const document = documentExample()
   const scene = document.scenes[0]!
   it('conserva todo al validarse', () => expect(documentSchema.parse(document)).toEqual(document))
+  it('los Elementos ocultos guardados antes de tener nombre se siguen abriendo', () => {
+    const hidden = [{ selector: '#chat', name: 'Hola' }, { selector: '#aviso', name: '' }]
+    const opened = documentSchema.parse({ ...document, scenes: [{ ...scene, hidden: [hidden[0], '#aviso'] }] })
+    expect(opened.scenes[0]!.hidden).toEqual(hidden)
+  })
   it('acepta una Escena a medio capturar, que aún no se puede exportar', () => {
     const draft = { ...document, scenes: [{ ...scene, capture: null }] }
     expect(documentSchema.safeParse(draft).success).toBe(true)

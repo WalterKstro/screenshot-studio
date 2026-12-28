@@ -23,6 +23,14 @@ function pickFrame(id: string) {
   setFrame(s, id === 'none' || id === 'browser' ? defaultFrame(id) : { type: 'device', device: id as DeviceId, style })
 }
 
+// Se queda como se dejó, también la próxima vez
+const FINE = 'ajuste-fino'
+const fineOpen = ref(localStorage.getItem(FINE) === 'abierto')
+function keepFine(event: Event) {
+  fineOpen.value = (event.target as HTMLDetailsElement).open
+  localStorage.setItem(FINE, fineOpen.value ? 'abierto' : 'cerrado')
+}
+
 const percent = computed({ get: () => Math.round(scene.value!.scale * 100), set: v => rescale(selected.value, { scale: v / 100 }) })
 const sameAngle = (a: typeof angles[number]) => JSON.stringify(a.rotate) === JSON.stringify(scene.value!.rotate)
 
@@ -79,6 +87,37 @@ function uploaded(capture: Capture) {
       >Centrar conjunto</button>
     </section>
 
+    <section aria-labelledby="source-title" class="space-y-3">
+      <h2 id="source-title" class="mb-2.5 font-semibold">Sitio o imagen</h2>
+      <ChoiceField
+        v-model="source" label="Qué se muestra en esta escena" hide-label
+        :options="[{ value: 'main', name: 'Principal', disabled: !url }, { value: 'own', name: 'Otro sitio' }, { value: 'upload', name: 'Imagen' }]"
+      />
+      <form v-if="source === 'own'" novalidate @submit.prevent="submitUrl">
+        <label for="own-url" class="mb-1.5 block text-sm text-dim">Dirección de esta escena</label>
+        <div class="flex gap-2">
+          <input id="own-url" v-model="ownUrl" type="text" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ejemplo.com" class="number h-9 w-full min-w-0 px-2.5" :aria-invalid="invalid" aria-describedby="own-url-error" @input="invalid = false">
+          <button type="submit" class="button button-small">Capturar</button>
+        </div>
+        <p id="own-url-error" role="alert" class="text-sm text-error" :class="{ 'mt-1.5': invalid }">{{ invalid ? 'Esa dirección no es válida. Escribe algo como ejemplo.com' : '' }}</p>
+      </form>
+      <UploadButton v-if="source === 'upload'" :label="scene.upload ? 'Cambiar imagen' : 'Elegir imagen'" @uploaded="uploaded" />
+      <template v-if="source === scene.source && source !== 'upload'">
+        <p v-if="scene.source === 'own' && scene.error" role="alert" class="text-sm text-error">{{ scene.error }}</p>
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <label class="text-dim">Bajar
+            <span class="mt-1.5 flex items-center gap-1.5"><input v-model.lazy.number="scene.scroll" type="number" min="0" max="50000" step="100" class="number h-9 w-full min-w-0 px-2.5" @change="scene.scroll = Math.min(50000, Math.max(0, Math.round(Number(scene.scroll) || 0))); load(scene)">px</span>
+          </label>
+          <label class="text-dim">Esperar
+            <span class="mt-1.5 flex items-center gap-1.5"><input v-model.lazy.number="scene.wait" type="number" min="0" max="15" step="1" class="number h-9 w-full min-w-0 px-2.5" @change="scene.wait = Math.min(15, Math.max(0, Number(scene.wait) || 0)); load(scene)">s</span>
+          </label>
+        </div>
+        <p class="text-sm text-dim">Para capturar otra parte de la página, o darle más tiempo a cargar.</p>
+        <p v-if="scene.capture?.incomplete" role="status" class="text-sm">Al sitio le faltaban imágenes por cargar. Si se nota, aumenta la espera o vuelve a capturar.</p>
+        <HideElement />
+      </template>
+    </section>
+
     <section aria-labelledby="frame-title" class="space-y-3.5">
       <fieldset>
         <legend id="frame-title" class="mb-2.5 font-semibold">Marco</legend>
@@ -115,16 +154,11 @@ function uploaded(capture: Capture) {
           <span class="h-6 w-9 rounded-sm border-2 border-current" :style="{ transform: `perspective(70px) rotateX(${angle.rotate.x}deg) rotateY(${angle.rotate.y * 1.6}deg) rotateZ(${angle.rotate.z}deg)` }" />
         </button>
       </div>
-      <RangeField v-model="scene.rotate.z" label="Girar" :min="-180" :max="180" unit="°" />
-      <RangeField v-model="scene.rotate.y" label="Inclinar a los lados" :min="-60" :max="60" unit="°" />
-      <RangeField v-model="scene.rotate.x" label="Inclinar adelante o atrás" :min="-60" :max="60" unit="°" />
     </section>
 
     <section aria-labelledby="place-title" class="space-y-3">
       <h2 id="place-title" class="mb-2.5 font-semibold">Escala y posición</h2>
       <RangeField v-model="percent" label="Escala" :min="SCALE_LIMITS.min * 100" :max="SCALE_LIMITS.max * 100" unit="%" />
-      <RangeField v-model="scene.x" label="Horizontal" :min="0" :max="size.width" unit="px" @update:model-value="flash(selected)" />
-      <RangeField v-model="scene.y" label="Vertical" :min="0" :max="size.height" unit="px" @update:model-value="flash(selected)" />
       <div role="group" aria-labelledby="center-title">
         <p id="center-title" class="mb-1.5 text-sm text-dim">Centrar</p>
         <div class="grid grid-cols-2 gap-1.5">
@@ -141,35 +175,15 @@ function uploaded(capture: Capture) {
       <button v-if="selected < scenes.length - 1" type="button" class="button button-small w-full" @click="bringToFront">Traer al frente</button>
     </section>
 
-    <section aria-labelledby="source-title" class="space-y-3">
-      <h2 id="source-title" class="mb-2.5 font-semibold">Sitio o imagen</h2>
-      <ChoiceField
-        v-model="source" label="Qué se muestra en esta escena" hide-label
-        :options="[{ value: 'main', name: 'Principal', disabled: !url }, { value: 'own', name: 'Otro sitio' }, { value: 'upload', name: 'Imagen' }]"
-      />
-      <form v-if="source === 'own'" novalidate @submit.prevent="submitUrl">
-        <label for="own-url" class="mb-1.5 block text-sm text-dim">Dirección de esta escena</label>
-        <div class="flex gap-2">
-          <input id="own-url" v-model="ownUrl" type="text" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ejemplo.com" class="number h-9 w-full min-w-0 px-2.5" :aria-invalid="invalid" aria-describedby="own-url-error" @input="invalid = false">
-          <button type="submit" class="button button-small">Capturar</button>
-        </div>
-        <p id="own-url-error" role="alert" class="text-sm text-error" :class="{ 'mt-1.5': invalid }">{{ invalid ? 'Esa dirección no es válida. Escribe algo como ejemplo.com' : '' }}</p>
-      </form>
-      <UploadButton v-if="source === 'upload'" :label="scene.upload ? 'Cambiar imagen' : 'Elegir imagen'" @uploaded="uploaded" />
-      <template v-if="source === scene.source && source !== 'upload'">
-        <p v-if="scene.source === 'own' && scene.error" role="alert" class="text-sm text-error">{{ scene.error }}</p>
-        <div class="grid grid-cols-2 gap-3 text-sm">
-          <label class="text-dim">Bajar
-            <span class="mt-1.5 flex items-center gap-1.5"><input v-model.lazy.number="scene.scroll" type="number" min="0" max="50000" step="100" class="number h-9 w-full min-w-0 px-2.5" @change="scene.scroll = Math.min(50000, Math.max(0, Math.round(Number(scene.scroll) || 0))); load(scene)">px</span>
-          </label>
-          <label class="text-dim">Esperar
-            <span class="mt-1.5 flex items-center gap-1.5"><input v-model.lazy.number="scene.wait" type="number" min="0" max="15" step="1" class="number h-9 w-full min-w-0 px-2.5" @change="scene.wait = Math.min(15, Math.max(0, Number(scene.wait) || 0)); load(scene)">s</span>
-          </label>
-        </div>
-        <p class="text-sm text-dim">Para capturar otra parte de la página, o darle más tiempo a cargar.</p>
-        <p v-if="scene.capture?.incomplete" role="status" class="text-sm">Al sitio le faltaban imágenes por cargar. Si se nota, aumenta la espera o vuelve a capturar.</p>
-        <HideElement />
-      </template>
-    </section>
+    <details :open="fineOpen" @toggle="keepFine">
+      <summary class="min-h-8 cursor-pointer font-semibold marker:text-dim">Ajuste fino</summary>
+      <div class="mt-2 space-y-3">
+        <RangeField v-model="scene.rotate.z" label="Girar" :min="-180" :max="180" unit="°" />
+        <RangeField v-model="scene.rotate.y" label="Inclinar a los lados" :min="-60" :max="60" unit="°" />
+        <RangeField v-model="scene.rotate.x" label="Inclinar adelante o atrás" :min="-60" :max="60" unit="°" />
+        <RangeField v-model="scene.x" label="Horizontal" :min="0" :max="size.width" unit="px" @update:model-value="flash(selected)" />
+        <RangeField v-model="scene.y" label="Vertical" :min="0" :max="size.height" unit="px" @update:model-value="flash(selected)" />
+      </div>
+    </details>
   </div>
 </template>
