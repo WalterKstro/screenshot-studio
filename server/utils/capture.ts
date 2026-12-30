@@ -105,8 +105,9 @@ export async function captureSite(url: string, id: ViewportId, { scroll = 0, wai
         deviceScaleFactor: density,
         isMobile: mobile,
         hasTouch: mobile,
-        // Algunos sitios eligen su versión móvil por el navegador, no por el ancho
-        userAgent: mobile ? profiles[id === 'iphone-18-pro' ? 'iPhone 15 Pro' : 'iPad Pro 11'].userAgent : undefined,
+        // Algunos sitios eligen su versión móvil por el navegador, no por el ancho.
+        // En escritorio tampoco vale el de fábrica: dice «HeadlessChrome» y hay sitios que responden 403 solo por eso
+        userAgent: profiles[!mobile ? 'Desktop Chrome' : id === 'iphone-18-pro' ? 'iPhone 15 Pro' : 'iPad Pro 11'].userAgent,
         locale: 'es',
         reducedMotion: 'reduce',
         acceptDownloads: false,

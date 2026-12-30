@@ -22,6 +22,7 @@ const pages: Record<string, string> = {
   '/uno': '',
   '/dos': '',
   '/caido': '',
+  '/desconfiado': '',
   // Uno dice algo y el otro no
   '/estorbos': `<div style="position:fixed;left:0;top:0;width:40vw;height:40vh;background:${EXTRA.chat}">Oferta de verano</div><div style="position:fixed;right:0;top:0;width:40vw;height:40vh;background:${EXTRA.notice}"></div>`,
   '/chat': `<div style="${cover};background:${EXTRA.chat}">Hola, ¿te ayudamos?</div>`,
@@ -65,6 +66,8 @@ export async function startApp() {
       visited.add(path)
       return void response.writeHead(503).end()
     }
+    // Rechaza a los navegadores automáticos, como hacen algunos sitios detrás de Cloudflare
+    if (path === '/desconfiado' && request.headers['user-agent']?.includes('Headless')) return void response.writeHead(403).end()
     if (pages[path] === undefined) return void response.writeHead(404).end()
     response.setHeader('content-type', 'text/html; charset=utf-8')
     response.end(`<!doctype html><html lang="es"><meta name="viewport" content="width=device-width"><title>Sitio de ejemplo</title>

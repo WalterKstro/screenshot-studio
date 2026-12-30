@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { viewportIds } from '../../shared/frames'
 import { EXTRA, SITE } from './server'
 import { colorAt, expectColor, logOnFailure, useSession } from './session'
 
@@ -21,6 +22,16 @@ it('la Captura sale sin aviso de cookies y con las imágenes que tardan', async 
   const late = await centerOf('/imagen')
   expectColor(late.color, EXTRA.image)
   expect(late.capture.incomplete).toBeUndefined()
+}, 60_000)
+
+it('un sitio que rechaza navegadores automáticos se captura también en pantallas de escritorio', async () => {
+  logOnFailure(session)
+  const { app, page } = session
+  const responses = await Promise.all(viewportIds.map(async (viewport) => {
+    const response = await page.context().request.post(`${app.url}/api/captures`, { data: { url: new URL('/desconfiado', SITE.url).href, viewport }, timeout: 50_000 })
+    return `${viewport}: ${response.ok() ? 'capturado' : (await response.json()).message}`
+  }))
+  expect(responses).toEqual(viewportIds.map(viewport => `${viewport}: capturado`))
 }, 60_000)
 
 it('el permiso de la prueba no abre las direcciones internas', async () => {
