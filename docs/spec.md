@@ -73,7 +73,7 @@ Automático. Composiciones y Plantillas tras una interfaz; archivos tras otra (A
 Una contraseña, por variable de entorno. Sin cuentas.
 
 ## Stack
-Nuxt 4, TypeScript, Tailwind, Bun, Playwright, SQLite, Docker. Destino del despliegue en el ADR 0005. Sin API exclusivas de Bun, para poder volver a Node.
+Nuxt 4, TypeScript, Tailwind, Bun, Playwright, SQLite, Docker. Destino del despliegue en el ADR 0006. Sin API exclusivas de Bun, para poder volver a Node.
 
 ## Orden
 1. Prototipo: nitidez con inclinación 3D y Bun + Playwright en Docker (hecho: ambos funcionan, ver ADR 0002).

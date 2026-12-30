@@ -1,6 +1,6 @@
 # Despliegue independiente del proveedor
 
-> El destino pasó a ser Cloudflare Containers: ver ADR 0005.
+> El destino pasó a ser Cloudflare Containers (ADR 0005) y después un VPS propio con Dokploy: ver ADR 0006.
 
 La app se despliega primero en Railway, pero debe poder moverse a otra nube con poco esfuerzo. Por eso se empaqueta en una imagen de Docker, se configura solo con variables de entorno y no usa servicios exclusivos de un proveedor.
 

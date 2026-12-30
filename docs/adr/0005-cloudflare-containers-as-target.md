@@ -1,5 +1,7 @@
 # Si se despliega, será en Cloudflare Containers
 
+> El destino pasó a ser un VPS propio con Dokploy: ver ADR 0006.
+
 La app corre en Docker local, que es gratis y basta para un solo usuario. Cuando haga falta usarla sin la Mac, el destino será Cloudflare Containers, con D1 para los datos y R2 para los archivos. Sustituye la decisión de empezar por Railway (ADR 0003); el resto de aquella sigue en pie.
 
 Se decidió por el sandbox de Chromium, que abre sitios no confiables: en Cloudflare cada contenedor corre en una microVM con su propio kernel, mientras que en Railway hay reportes de que ese sandbox falla. Que funcione en Cloudflare está **sin comprobar**, y es lo primero que se prueba antes de adaptar nada.

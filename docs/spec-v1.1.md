@@ -70,6 +70,8 @@ Los bloques 0 a 4 están hechos, funcionan en Docker local y no cuestan nada. El
 - Si un sitio falla, no se crea su Composición: se muestra el error con «Reintentar» y se sigue con los demás.
 
 ## 5. Cloudflare, opcional
+> Descartado: el destino es un VPS propio con Dokploy (ADR 0006).
+
 Motivos en el ADR 0005.
 
 1. **Prueba previa.** En un contenedor real: Chromium abre con su sandbox activo, la Exportación es tan nítida como en local y los tiempos son aceptables. Si el sandbox no funciona, se detiene aquí y se vuelve a decidir.
